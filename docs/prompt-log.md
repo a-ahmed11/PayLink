@@ -4,7 +4,18 @@
 This document records the AI tools used during Phase 1,
 the prompts submitted, generated outputs, and human modifications.
 
-## Prompt Log
+## Prompt Log Table 
+
+| Date | Author | Stage | Tool and model | Prompt | Summary of answer | Verdict (accepted, fixed, rejected, and why) |
+|---|---|---|---|---|---|---|
+| 2026-11-23 | Motaz | Requirements | ChatGPT | Requirements analysis prompt (role, context, tasks, constraints) for US-01 to US-13 | Problem summary, stakeholders, 13 user stories with Given/When/Then ACs, requirements review | accepted |
+| 2026-11-23 | Mohamed | Requirements | ChatGPT | Continue the remaining user stories in the same structure | US-14 to US-28 with ACs and priorities | accepted |
+| 2026-11-24 | Rawan | Design | ChatGPT | Generate the domain class, use case and pay-a-bill sequence diagrams | Three UML diagrams | Fixed: the use case diagram had an extra actor that the requirements do not need; removed it |
+| 2026-11-24 | Rawan | DevOps | ChatGPT | Explain Dockerfile and Docker Compose step by step for PayLink | Beginner-friendly explanation of both files | accepted |
+| 2026-11-25 | Ahmed | DevOps | ChatGPT | Create a GitHub Actions CI workflow for FastAPI and MySQL | Workflow with pip, Ruff and Pytest | accepted |
+
+The detailed entries follow below.
+## Detailed Entries
 
 ### Entry 1: GitHub Actions Workflow
 
@@ -167,8 +178,6 @@ The generated diagrams were reviewed to ensure they matched the project requirem
 
 Reviewed the generated diagrams and identified an extra actor in the Use Case Diagram that was not required. Removed the unnecessary actor to make the diagram consistent with the project requirements.
 **Result:**
-
-[Final result]
 
 Obtained the three UML diagrams. The Use Case Diagram was corrected after removing the extra actor, and the diagrams were prepared for further review and use in the project documentation.
 
