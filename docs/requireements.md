@@ -1,4 +1,4 @@
-
+[text](https://github.com/a-ahmed11/PayLink.git)
 
 Faculty of Computers and Artificial Intelligence  
 Cairo University
@@ -183,6 +183,10 @@ AC-3
 
 **Given** the customer has insufficient available funds, **When** the customer attempts to pay, **Then** the system rejects the payment without charging the wallet.
 
+AC-4
+
+**Given** a customer's available balance covers the total (amount plus fee) of only one of two payment requests, **When** both requests from the same wallet are submitted at the same moment, **Then** exactly one payment proceeds to FundsHeld, the other moves to Rejected with an insufficient-funds reason and no funds held, and the available balance never becomes negative.
+
 **US-10 — Prevent Duplicate Payments**
 
 Priority: Must  
@@ -305,7 +309,7 @@ As a customer, I want the service fee to be calculated according to the selected
 
 · **AC-4:** Given a promotion is active for the selected biller and the current date is within its configured start and end dates, When the fee is calculated, Then the fee is 0 EGP for that biller during the promotion period.
 
-· **AC-5:** Given the fee is calculated, When the amount requires fractional precision, Then the system uses an exact decimal type and does not use floating-point arithmetic; the final rounding convention must be confirmed by the team.
+· **AC-5:** Given a fee is calculated, When the result has more than two decimal places, Then the system uses an exact decimal type, never floating-point arithmetic, and rounds the fee to 2 decimal places (A-07).
 
 ## **US-17 — Pay Through an Agent**
 
@@ -323,7 +327,7 @@ As an agent, I want to make a bill payment on behalf of a customer so that the c
 
 · **AC-4:** Given the service fee is 0 EGP during a promotion, When the payment completes, Then the commission calculated as 40% of the fee is 0 EGP.
 
-· **AC-5:** Given an agent-assisted payment is submitted, When the system determines the debit wallet and applicable limits/velocity identity, Then it follows the policy confirmed by the team; these policies are currently open questions.
+· **AC-5:** Given an agent-assisted payment is submitted, When the system processes it, Then the customer's wallet is debited, and the customer's daily limit and velocity rule apply to the payment (A-02, A-03).
 
 ## **US-18 — Enforce Payment Amount and Daily Limits**
 
@@ -357,7 +361,7 @@ As PayLink, I want to block an account for 10 minutes when it makes more than 5 
 
 · **AC-3:** Given the 10-minute block period has ended, When the account submits a payment and no other rule rejects it, Then normal payment checks continue.
 
-· **AC-4:** Given the Brief defines the rule in terms of “payments”, When the team decides whether rejected attempts count and whether the window is sliding or fixed, Then that decision is recorded; until then these details remain unresolved.
+· **AC-4:** Given a customer submits payment attempts, When the velocity rule is evaluated, Then every payment attempt counts, including rejected ones, within a sliding 60-second window, and the attempt that exceeds the limit is rejected (A-05).
 
 ## **US-20 — Search Payment History by Reference**
 
@@ -373,7 +377,7 @@ As a support employee, I want to search for a payment using its reference and vi
 
 · **AC-3:** Given no payment matches the entered reference, When the support employee searches, Then the system displays a clear no-result message.
 
-· **AC-4:** Given the meaning and format of “payment reference” have not yet been agreed, When the team confirms whether it means PayLink payment ID, biller reference, or idempotency key, Then the agreed definition is documented.
+· **AC-4:** Given a support employee searches by payment reference, When the reference is a PayLink payment ID, Then the system returns the matching payment; the PayLink payment ID is the canonical reference (A-06).
 
 ## **US-21 — Block and Unblock Customer Accounts**
 
@@ -389,7 +393,7 @@ As a support employee, I want to block or unblock a customer account so that sup
 
 · **AC-3:** Given an account is blocked or unblocked, When the action is saved, Then the system records the administrative action in the audit log.
 
-· **AC-4:** Given a payment is already in progress when an account is blocked, When the system evaluates the block, Then the handling of that in-flight payment follows the policy confirmed by the team; the block must not silently create an invalid payment-state transition.
+· **AC-4:** Given a payment is already FundsHeld, SentToBiller, or Unknown when its account is blocked, When the block is saved, Then the payment continues to its normal outcome and only new payment attempts are rejected (A-11).
 
 ## **US-22 — Notify Customers About Payment Outcomes**
 
@@ -405,7 +409,7 @@ As a customer, I want to receive an SMS and a push notification when my payment 
 
 · **AC-3:** Given a payment becomes Unknown, When its outcome is not yet confirmed, Then the customer is told that the payment is being processed and the money remains held.
 
-· **AC-4:** Given a payment is Rejected before funds are held, When the system handles the rejection, Then notification behavior follows the team-confirmed policy; FR-22 explicitly requires notifications on completion and failure.
+· **AC-4:** Given a payment is Rejected before funds are held, When the rejection is processed, Then no SMS or push notification is required, and the clear rejection reason is returned in the response (A-12).
 
 · **AC-5:** Given the notification provider is unavailable, When a payment completes or fails, Then notification failure does not reverse or prevent the payment outcome.
 
@@ -425,7 +429,7 @@ As PayLink, I want failed SMS or email notifications to be retried and then mark
 
 · **AC-4:** Given the SMS provider is down when a payment completes, When notification delivery fails, Then the payment remains Completed independently of notification delivery and the SMS retry process continues.
 
-· **AC-5:** Given push notifications are required by FR-22 but FR-23's retry rule names SMS/email, When push retry behavior is needed, Then it follows a separately confirmed policy rather than assuming the SMS/email rule applies.
+· **AC-5:** Given a push notification fails, When the failure is handled, Then the 3-retry rule is not applied to it, the payment outcome is unaffected, and push retry follows a separate policy (A-16).
 
 ## **US-24 — Update Fees and Limits Without Redeployment**
 
@@ -441,7 +445,7 @@ As an admin, I want to edit configurable fee and limit values without redeployin
 
 · **AC-3:** Given invalid configuration values are submitted, When the admin attempts to save them, Then the system rejects the changes and displays a validation error.
 
-· **AC-4:** Given the Brief says the section 2.6 business rules belong in configuration, When the team defines which values may be edited through the admin function, Then that list is documented; the current FR-24 wording specifically names fees and limits.
+· **AC-4:** Given an admin edits configuration, When the change is submitted, Then only fee values and payment limits can be edited through the admin function (A-10).
 
 ## **US-25 — Maintain an Audit Log**
 
@@ -509,7 +513,7 @@ As an admin, I want to view daily operational totals so that I can monitor PayLi
 
 · **AC-3:** Given payment attempts have failed for one or more billers, When the admin requests the daily summary, Then it displays failures per biller.
 
-· **AC-4:** Given the business-day boundary and inclusion rules for Failed, Rejected, Unknown, and Completed payments are not specified, When the team confirms the reporting definition, Then the selected timezone and counting rules are documented.
+· **AC-4:** Given an admin requests daily totals, When the summary is calculated, Then the day is defined by the system timezone and each payment is counted according to its final state (A-17).
 
 # **2\. Non-Functional Requirements**
 
@@ -616,7 +620,7 @@ These values are specified by the assignment and should not be recorded as decis
 | US-06 | FR-6 | Must | Admin / Biller Management | Disable biller/service prevents new payments | NFR-04 |
 | US-07 | FR-7 | Must | Biller Catalog | Display required fields for each service | NFRN-04 |
 | US-08 | FR-8 | Must | Bill Inquiry | Biller failure must not charge wallet | NFR-01 |
-| US-09 | FR-9 | Must | Payment Processing | Insufficient balance and biller confirmation | NFR-01 |
+| US-09 | FR-9 | Must | Payment Processing | Insufficient balance and biller confirmation; hard case 4 (concurrent payments) | NFR-01 |
 | US-10 | FR-10 | Must | Payment Processing | Duplicate request must not create duplicate charge | NFR-01 |
 | US-11 | FR-11 | Must | Payment Processing | Valid payment state transitions only | NFR-01,NFR-05 |
 | US-12 | FR-12 | Must | Accounts and Wallet / Payment Processing | Hold before biller call and release on failure | NFR-05 |

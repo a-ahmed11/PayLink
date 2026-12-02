@@ -22,9 +22,8 @@ PP -> PP : Validate failure
 PP -> PP : Change status to Failed
 
 PP -> Wallet : Release held amount
-Wallet -> Wallet : Move amount to available balance
-Wallet -> Ledger : Record release transaction
-Ledger --> Wallet : Transaction recorded
+Wallet -> Ledger : Record release entries\n(-held, +available)
+Ledger --> Wallet : Entries recorded
 
 Wallet --> PP : Hold released successfully
 PP -> PP : Change status to Refunded
