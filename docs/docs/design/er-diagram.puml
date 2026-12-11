@@ -13,14 +13,14 @@ entity Users {
   phone : VARCHAR
   role : VARCHAR
   verification_level : VARCHAR
+  status : VARCHAR
 }
 
 entity Wallets {
   * wallet_id : INT <<PK>>
   --
-  user_id : INT <<FK>>
-  available_balance : DECIMAL
-  held_balance : DECIMAL
+  user_id : INT <<FK, nullable>>
+  owner_type : VARCHAR
 }
 
 entity Billers {
@@ -38,6 +38,7 @@ entity Services {
   service_name : VARCHAR
   min_amount : DECIMAL
   max_amount : DECIMAL
+  is_active : BOOLEAN
 }
 
 entity Payments {
@@ -49,38 +50,24 @@ entity Payments {
   amount : DECIMAL
   fee : DECIMAL
   status : VARCHAR
-  idempotency_key : VARCHAR
+  idempotency_key : VARCHAR <<unique>>
   created_at : DATETIME
 }
 
-entity WalletTransactions {
-  * transaction_id : INT <<PK>>
-  --
-  wallet_id : INT <<FK>>
-  payment_id : INT <<FK>>
-  transaction_type : VARCHAR
-  amount : DECIMAL
-  created_at : DATETIME
-}
 
 entity LedgerEntries {
   * entry_id : INT <<PK>>
   --
-  transaction_id : INT <<FK>>
+  wallet_id : INT <<FK>>
+  payment_id : INT <<FK, nullable>>
   entry_type : VARCHAR
+  balance_type : VARCHAR
   amount : DECIMAL
+  reason : VARCHAR
+  actor : VARCHAR
   created_at : DATETIME
 }
 
-entity PaymentHolds {
-  * hold_id : INT <<PK>>
-  --
-  payment_id : INT <<FK>>
-  wallet_id : INT <<FK>>
-  amount : DECIMAL
-  status : VARCHAR
-  created_at : DATETIME
-}
 
 entity Refunds {
   * refund_id : INT <<PK>>
@@ -101,23 +88,54 @@ entity Notifications {
   created_at : DATETIME
 }
 
-Users ||--|| Wallets
+entity AuditLogs {
+  * audit_id : INT <<PK>>
+  --
+  entry_id : INT <<FK, nullable>>
+  actor : VARCHAR
+  action : VARCHAR
+  reason : VARCHAR
+  details : VARCHAR
+  created_at : DATETIME
+}
+
+entity PaymentStateHistory {
+  * history_id : INT <<PK>>
+  --
+  payment_id : INT <<FK>>
+  from_state : VARCHAR
+  to_state : VARCHAR
+  event : VARCHAR
+  occurred_at : DATETIME
+}
+
+entity BillerCallbacks {
+  * callback_id : INT <<PK>>
+  --
+  payment_id : INT <<FK>>
+  external_callback_id : VARCHAR
+  outcome : VARCHAR
+  is_duplicate : BOOLEAN
+  received_at : DATETIME
+}
+
+Users ||--o| Wallets
 Users ||--o{ Payments
 Users ||--o{ Notifications
 
 Wallets ||--o{ Payments
-Wallets ||--o{ WalletTransactions
-Wallets ||--o{ PaymentHolds
+Wallets ||--o{ LedgerEntries
 
 Billers ||--o{ Services
 Services ||--o{ Payments
 
-Payments ||--o{ WalletTransactions
 Payments ||--o{ LedgerEntries
-Payments ||--o| PaymentHolds
 Payments ||--o| Refunds
 Payments ||--o{ Notifications
+Payments ||--|{ PaymentStateHistory
+Payments ||--o{ BillerCallbacks
 
-WalletTransactions ||--o{ LedgerEntries
+LedgerEntries ||--o| AuditLogs
+
 
 @enduml
