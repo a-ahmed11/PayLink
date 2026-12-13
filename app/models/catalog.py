@@ -1,6 +1,6 @@
 """Biller catalog models (US-06 and US-07)."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
@@ -14,7 +14,7 @@ class Biller(Base):
     name = Column(String(120), nullable=False, unique=True, index=True)
     integration_type = Column(String(30), nullable=False, default="REST_JSON")
     is_active = Column(Boolean, nullable=False, default=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     services = relationship("BillerService", back_populates="biller", cascade="all, delete-orphan")
 
 

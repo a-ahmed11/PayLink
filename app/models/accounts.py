@@ -3,7 +3,7 @@
 Balances are derived from LedgerEntry rows. Do not update a balance column:
 this keeps the ledger as the financial source of truth (US-05).
 """
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import (
     CheckConstraint,
@@ -30,7 +30,7 @@ class User(Base):
     role = Column(String(30), nullable=False, default="Customer")
     verification_level = Column(String(20), nullable=False, default="Basic")
     status = Column(String(20), nullable=False, default="Active")
-    registered_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    registered_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
 
     wallet = relationship("Wallet", back_populates="user", uselist=False, cascade="all, delete-orphan")
 
@@ -58,7 +58,7 @@ class LedgerEntry(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     reason = Column(String(255), nullable=False)
     reference = Column(String(100), nullable=True, index=True)
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc), index=True)
 
     wallet = relationship("Wallet", back_populates="ledger_entries")
 
@@ -71,7 +71,7 @@ class TopUp(Base):
     amount = Column(Numeric(12, 2), nullable=False)
     method = Column(String(30), nullable=False)  # SimulatedCard or AgentCash
     status = Column(String(20), nullable=False, default="Pending")
-    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
     completed_at = Column(DateTime, nullable=True)
 
     wallet = relationship("Wallet", back_populates="topups")

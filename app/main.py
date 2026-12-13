@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from app import models  # noqa: F401
@@ -7,13 +9,14 @@ from app.database import Base, engine
 from app.fees.routes import router as fees_router
 from app.wallet.routes import router as wallet_router
 
-app = FastAPI(title="PayLink API", version="2.0.0")
-
-
-@app.on_event("startup")
-def create_tables_for_local_development():
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
     # Convenient for this student SQLite setup. For production, use Alembic migrations.
     Base.metadata.create_all(bind=engine)
+    yield
+
+
+app = FastAPI(title="PayLink API", version="2.0.0", lifespan=lifespan)
 
 
 app.include_router(accounts_router, prefix="/accounts")
