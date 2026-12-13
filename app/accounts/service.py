@@ -14,9 +14,11 @@ def register_customer(db: Session, data):
     try:
         db.commit()
         db.refresh(user)
-    except IntegrityError:
+    except IntegrityError as err:
         db.rollback()
-        raise HTTPException(status_code=409, detail="Email or phone is already registered")
+        raise HTTPException(
+            status_code=409, detail="Email or phone is already registered"
+        ) from err
     return user
 
 

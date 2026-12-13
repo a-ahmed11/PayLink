@@ -7,6 +7,7 @@ from sqlalchemy.orm import relationship
 
 from app.database import Base
 
+
 class Biller(Base):
     __tablename__ = "billers"
     biller_id = Column(Integer, primary_key=True, index=True)
