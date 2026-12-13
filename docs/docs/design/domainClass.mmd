@@ -40,34 +40,17 @@ classDiagram
     %% ============ Wallet and Ledger ============
     class Wallet {
         +UUID id
-        +WalletOwnerType ownerType
-        +availableBalance() Decimal
-        +heldBalance() Decimal
+        +Decimal availableBalance
+        +Decimal heldBalance
+        +calculateBalance()
     }
-
-    class WalletOwnerType {
-        <<enumeration>>
-        Customer
-        Agent
-        System
-   }
-
     class LedgerEntry {
         +UUID id
         +EntryType type
-        +BalanceType balanceType
         +Decimal amount
         +DateTime createdAt
         +String reason
-        +String actor
     }
-
-    class BalanceType {
-        <<enumeration>>
-        Available
-        Held
-   }
-
     class EntryType {
         <<enumeration>>
         TopUp
@@ -76,7 +59,6 @@ classDiagram
         Charge
         Refund
         Commission
-        FeeIncome
     }
     class TopUp {
         +UUID id
@@ -97,8 +79,6 @@ classDiagram
     TopUp "1" --> "1" LedgerEntry : records
     TopUp --> TopUpMethod
     LedgerEntry --> EntryType
-    Wallet --> WalletOwnerType
-    LedgerEntry --> BalanceType
 
     %% ============ Billers and Services ============
     class Biller {
