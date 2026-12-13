@@ -1,6 +1,7 @@
 from decimal import Decimal
 from enum import Enum
 
+
 class ServiceType(str, Enum):
     electricity = "electricity"
     water = "water"

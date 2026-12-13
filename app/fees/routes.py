@@ -1,8 +1,12 @@
-from fastapi import APIRouter
 from decimal import Decimal
-from app.fees.service import calculate_fee
 from enum import Enum
+
+from fastapi import APIRouter
+
+from app.fees.service import calculate_fee
+
 router = APIRouter()
+
 
 class ServiceType(str, Enum):
     ELECTRICITY = "electricity"
