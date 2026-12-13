@@ -1,13 +1,11 @@
-from decimal import Decimal
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import models  # noqa: F401
 from app.database import Base, get_db
 from app.main import app
-from app import models  # noqa: F401
-
 
 TEST_ENGINE = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestingSession = sessionmaker(autocommit=False, autoflush=False, bind=TEST_ENGINE)
@@ -82,3 +80,4 @@ def test_failed_topup_does_not_change_wallet_balance():
         wallet = client.get(f"/wallets/{user['user_id']}").json()
         assert wallet["available_balance"] == "0.00"
         assert wallet["history"] == []
+

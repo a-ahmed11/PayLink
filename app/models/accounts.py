@@ -4,9 +4,16 @@ Balances are derived from LedgerEntry rows. Do not update a balance column:
 this keeps the ledger as the financial source of truth (US-05).
 """
 from datetime import datetime
-from decimal import Decimal
-
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, Enum, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import (
+    CheckConstraint,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import relationship
 
 from app.database import Base

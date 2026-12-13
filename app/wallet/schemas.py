@@ -1,11 +1,14 @@
 from datetime import datetime
 from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
+
 
 class TopUpCreate(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     method: str
     simulate_success: bool = True
+
 
 class LedgerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -18,6 +21,7 @@ class LedgerOut(BaseModel):
     reference: str | None
     created_at: datetime
 
+
 class TopUpOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     topup_id: int
@@ -28,6 +32,7 @@ class TopUpOut(BaseModel):
     status: str
     created_at: datetime
     completed_at: datetime | None
+
 
 class WalletOut(BaseModel):
     wallet_id: int

@@ -1,5 +1,6 @@
 from pydantic import BaseModel, ConfigDict, Field
 
+
 class RequiredFieldCreate(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     label: str = Field(min_length=1, max_length=120)
@@ -7,24 +8,29 @@ class RequiredFieldCreate(BaseModel):
     is_required: bool = True
     help_text: str | None = None
 
+
 class ServiceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     service_type: str = Field(min_length=1, max_length=40)
     required_fields: list[RequiredFieldCreate] = Field(default_factory=list)
 
+
 class BillerCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     integration_type: str = "REST_JSON"
+
 
 class BillerUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     integration_type: str | None = None
     is_active: bool | None = None
 
+
 class ServiceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     service_type: str | None = None
     is_active: bool | None = None
+
 
 class RequiredFieldOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -35,6 +41,7 @@ class RequiredFieldOut(BaseModel):
     is_required: bool
     help_text: str | None
 
+
 class ServiceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     service_id: int
@@ -43,6 +50,7 @@ class ServiceOut(BaseModel):
     service_type: str
     is_active: bool
     required_fields: list[RequiredFieldOut]
+
 
 class BillerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)

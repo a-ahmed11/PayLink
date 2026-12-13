@@ -1,0 +1,11 @@
+[tool.ruff]
+line-length = 88
+target-version = "py310"
+
+[tool.ruff.lint]
+# Keep the checks used by the project CI and make their intent explicit.
+select = ["E4", "E7", "E9", "F", "I", "B", "RUF022", "DTZ003"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI uses Depends(...) in parameter defaults as its standard DI syntax.
+extend-immutable-calls = ["fastapi.Depends"]

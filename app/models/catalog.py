@@ -1,9 +1,11 @@
 """Biller catalog models (US-06 and US-07)."""
+
 from datetime import datetime
+
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import relationship
-from app.database import Base
 
+from app.database import Base
 
 class Biller(Base):
     __tablename__ = "billers"
@@ -36,3 +38,4 @@ class RequiredField(Base):
     is_required = Column(Boolean, nullable=False, default=True)
     help_text = Column(Text, nullable=True)
     service = relationship("BillerService", back_populates="required_fields")
+
