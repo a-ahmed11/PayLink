@@ -9,6 +9,7 @@ from app.database import Base, engine
 from app.fees.routes import router as fees_router
 from app.wallet.routes import router as wallet_router
 
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     # Convenient for this student SQLite setup. For production, use Alembic migrations.
