@@ -26,12 +26,16 @@ def update_biller(db: Session, biller_id: int, data):
 
 
 def create_service(db: Session, biller_id: int, data):
-    biller = db.query(Biller).filter(
-        Biller.biller_id == biller_id, Biller.is_active.is_(True)
-    ).first()
+    biller = (
+        db.query(Biller)
+        .filter(Biller.biller_id == biller_id, Biller.is_active.is_(True))
+        .first()
+    )
     if not biller:
         raise HTTPException(status_code=404, detail="Active biller not found")
-    service = BillerService(biller_id=biller_id, name=data.name, service_type=data.service_type)
+    service = BillerService(
+        biller_id=biller_id, name=data.name, service_type=data.service_type
+    )
     service.required_fields = [
         RequiredField(**field.model_dump()) for field in data.required_fields
     ]
@@ -62,9 +66,11 @@ def list_billers(db: Session):
 
 
 def list_services(db: Session, biller_id: int):
-    biller = db.query(Biller).filter(
-        Biller.biller_id == biller_id, Biller.is_active.is_(True)
-    ).first()
+    biller = (
+        db.query(Biller)
+        .filter(Biller.biller_id == biller_id, Biller.is_active.is_(True))
+        .first()
+    )
     if not biller:
         raise HTTPException(status_code=404, detail="Active biller not found")
     return (

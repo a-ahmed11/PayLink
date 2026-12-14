@@ -34,7 +34,6 @@ class Payment(Base):
     total_amount = Column(Numeric(12, 2), nullable=False)
 
     status = Column(String(20), nullable=False, default="Initiated")
-
     idempotency_key = Column(String(100), nullable=False)
     request_hash = Column(String(64), nullable=False)
 
