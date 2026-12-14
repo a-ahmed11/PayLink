@@ -1,6 +1,10 @@
 from abc import ABC, abstractmethod
+<<<<<<< Updated upstream
 from collections.abc import Mapping
 from typing import Any
+=======
+from typing import Any, Mapping
+>>>>>>> Stashed changes
 
 
 class BillerIntegrationError(Exception):
