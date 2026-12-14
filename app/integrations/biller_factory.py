@@ -10,8 +10,6 @@ class UnsupportedBillerError(ValueError):
 
 
 class BillerFactory:
-    
-
     def __init__(self, adapters: Mapping[str, BillerAdapter] | None = None) -> None:
         self._adapters: dict[str, BillerAdapter] = {}
         if adapters:
