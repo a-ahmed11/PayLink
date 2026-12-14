@@ -1,0 +1,37 @@
+{
+  "billers": [
+    {
+      "name": "ElectroCo",
+      "base_url_env": "ELECTROCO_BASE_URL",
+      "default_base_url": "http://127.0.0.1:8101",
+      "timeout": 10,
+      "variant_env": "ELECTROCO_API_VERSION",
+      "default_variant": "v1",
+      "variants": {
+        "v1": {
+          "adapter": "app.integrations.electroco_adapter:ElectroCoAdapter"
+        },
+        "v2": {
+          "adapter": "app.integrations.electroco_v2_adapter:ElectroCoV2Adapter",
+          "constructor_env": {
+            "signing_secret": "ELECTROCO_V2_SIGNING_SECRET"
+          }
+        }
+      }
+    },
+    {
+      "name": "AquaCo",
+      "adapter": "app.integrations.aquaco_adapter:AquaCoAdapter",
+      "base_url_env": "AQUACO_BASE_URL",
+      "default_base_url": "http://127.0.0.1:8102",
+      "timeout": 10
+    },
+    {
+      "name": "TopUpNet",
+      "adapter": "app.integrations.topupnet_adapter:TopUpNetAdapter",
+      "base_url_env": "TOPUPNET_BASE_URL",
+      "default_base_url": "http://127.0.0.1:8103",
+      "timeout": 10
+    }
+  ]
+}

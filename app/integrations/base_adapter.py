@@ -1,20 +1,38 @@
+"""Common contracts and exceptions for external biller integrations."""
+
 from abc import ABC, abstractmethod
 from typing import Any, Mapping
 
 
 class BillerIntegrationError(Exception):
-    """Base exception for errors raised by a biller integration."""
+    """Base exception for errors raised while communicating with a biller."""
 
 
 class BillerNotConfiguredError(BillerIntegrationError):
-    """Raised when an adapter has not yet been configured with its contract."""
+    """Raised when a biller adapter is missing required configuration."""
+
+
+class BillerTimeoutError(BillerIntegrationError):
+    """A live biller did not answer within the configured timeout.
+
+    Payment Processing should map this outcome to ``Unknown`` and keep the
+    customer's funds held; a timeout is not proof that the biller rejected it.
+    """
+
+
+class BillerProtocolError(BillerIntegrationError):
+    """The biller returned an invalid or unexpected response."""
+
+
+class BillerOperationNotSupportedError(BillerIntegrationError):
+    """The selected biller does not support the requested operation."""
 
 
 class BillerAdapter(ABC):
-    """Common interface implemented by ElectroCo, AquaCo and TopUpNet adapters.
+    """Interface implemented by every concrete biller adapter.
 
-    Implementations are expected to translate between PayLink's agreed internal
-    contract and the specific external biller's protocol and payload format.
+    Concrete adapters translate PayLink's internal request/response contract
+    into the external biller's protocol and payload format.
     """
 
     @abstractmethod
