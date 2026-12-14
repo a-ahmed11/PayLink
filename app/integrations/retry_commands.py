@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Mapping, Any
+from typing import Any, Mapping
 
 from app.integrations.biller_factory import BillerFactory
 

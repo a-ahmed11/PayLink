@@ -5,9 +5,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base
-from app.models.notifications import NotificationRecord
 from app.notifications.commands import RetryNotificationCommand
-from app.notifications.providers import MockEmailProvider, MockPushProvider, MockSMSProvider
+from app.notifications.providers import (
+    MockEmailProvider,
+    MockPushProvider,
+    MockSMSProvider,
+)
 from app.notifications.service import NotificationService
 
 

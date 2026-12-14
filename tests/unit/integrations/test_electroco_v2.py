@@ -1,4 +1,5 @@
 import asyncio
+
 import httpx
 
 from app.integrations.electroco_v2_adapter import ElectroCoV2Adapter
