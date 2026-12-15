@@ -122,7 +122,6 @@ def test_failed_topup_does_not_change_wallet_balance():
         assert wallet["history"] == []
 
 
-
 def test_service_amount_limits_use_global_defaults_and_allow_overrides():
     with TestClient(app) as client:
         biller = client.post("/billers", json={"name": "WaterCo"}).json()
@@ -182,17 +181,29 @@ def test_service_amount_limits_can_be_updated():
 
 
 def create_wallet_with_balance(db, amount="1000.00"):
-    user = User(name="Wallet Test", email="wallet-test@example.com", phone="01000000999")
+    user = User(
+        name="Wallet Test",
+        email="wallet-test@example.com",
+        phone="01000000999",
+    )
     db.add(user)
     db.flush()
+
     wallet = Wallet(user_id=user.user_id)
     db.add(wallet)
     db.flush()
-    db.add(LedgerEntry(
-        wallet_id=wallet.wallet_id, entry_type="TopUp", bucket="available",
-        direction="credit", amount=Decimal(amount), reason="Test opening balance",
-        reference="TEST-TOPUP",
-    ))
+
+    db.add(
+        LedgerEntry(
+            wallet_id=wallet.wallet_id,
+            entry_type="TopUp",
+            bucket="available",
+            direction="credit",
+            amount=Decimal(amount),
+            reason="Test opening balance",
+            reference="TEST-TOPUP",
+        )
+    )
     db.commit()
     return wallet.wallet_id
 
@@ -240,16 +251,18 @@ def test_hold_funds_rejects_insufficient_balance_and_duplicate_reference():
     db = TestingSession()
     try:
         wallet_id = create_wallet_with_balance(db)
+
         try:
             hold_funds(db, wallet_id, Decimal("1001.00"), "PAY-103")
-            assert False, "Expected insufficient balance error"
+            raise AssertionError("Expected insufficient balance error")
         except HTTPException as exc:
             assert exc.status_code == 400
 
         hold_funds(db, wallet_id, Decimal("100.00"), "PAY-104")
+
         try:
             hold_funds(db, wallet_id, Decimal("100.00"), "PAY-104")
-            assert False, "Expected duplicate reference error"
+            raise AssertionError("Expected duplicate reference error")
         except HTTPException as exc:
             assert exc.status_code == 409
     finally:
@@ -263,9 +276,10 @@ def test_capture_or_release_cannot_be_applied_twice_for_same_payment():
         wallet_id = create_wallet_with_balance(db)
         hold_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
         capture_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
+
         try:
             capture_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
-            assert False, "Expected completed payment error"
+            raise AssertionError("Expected completed payment error")
         except HTTPException as exc:
             assert exc.status_code == 409
     finally:
@@ -274,9 +288,14 @@ def test_capture_or_release_cannot_be_applied_twice_for_same_payment():
 
 def test_customer_can_be_blocked_and_unblocked():
     with TestClient(app) as client:
-        user = client.post("/accounts/register", json={
-            "name": "Status User", "email": "status@example.com", "phone": "01000000888"
-        }).json()
+        user = client.post(
+            "/accounts/register",
+            json={
+                "name": "Status User",
+                "email": "status@example.com",
+                "phone": "01000000888",
+            },
+        ).json()
 
         blocked = client.post(f"/accounts/{user['user_id']}/block")
         assert blocked.status_code == 200
@@ -299,14 +318,20 @@ def test_block_customer_returns_404_for_unknown_customer():
 
 def test_blocked_customer_cannot_top_up_or_hold_funds():
     with TestClient(app) as client:
-        user = client.post("/accounts/register", json={
-            "name": "Blocked User", "email": "blocked-wallet@example.com", "phone": "01000000777"
-        }).json()
+        user = client.post(
+            "/accounts/register",
+            json={
+                "name": "Blocked User",
+                "email": "blocked-wallet@example.com",
+                "phone": "01000000777",
+            },
+        ).json()
         client.post(f"/accounts/{user['user_id']}/block")
 
-        topup = client.post(f"/wallets/{user['user_id']}/topups", json={
-            "amount": "50.00", "method": "SimulatedCard"
-        })
+        topup = client.post(
+            f"/wallets/{user['user_id']}/topups",
+            json={"amount": "50.00", "method": "SimulatedCard"},
+        )
         assert topup.status_code == 403
         assert topup.json()["detail"] == "Customer account is blocked"
 
@@ -315,7 +340,7 @@ def test_blocked_customer_cannot_top_up_or_hold_funds():
             wallet = db.query(Wallet).filter(Wallet.user_id == user["user_id"]).first()
             try:
                 hold_funds(db, wallet.wallet_id, Decimal("10.00"), "PAY-BLOCKED-1")
-                assert False, "Expected blocked customer error"
+                raise AssertionError("Expected blocked customer error")
             except HTTPException as exc:
                 assert exc.status_code == 403
         finally:
@@ -328,6 +353,7 @@ def test_blocking_customer_does_not_prevent_finishing_existing_held_payment():
     try:
         wallet_id = create_wallet_with_balance(db)
         hold_funds(db, wallet_id, Decimal("100.00"), "PAY-BEFORE-BLOCK")
+
         wallet = db.query(Wallet).filter(Wallet.wallet_id == wallet_id).first()
         user = db.query(User).filter(User.user_id == wallet.user_id).first()
         user.status = "Blocked"
@@ -343,12 +369,18 @@ def test_blocking_customer_does_not_prevent_finishing_existing_held_payment():
 
 def test_rejected_verification_keeps_basic_level():
     with TestClient(app) as client:
-        user = client.post("/accounts/register", json={
-            "name": "Basic User", "email": "basic-verification@example.com", "phone": "01000000666"
-        }).json()
+        user = client.post(
+            "/accounts/register",
+            json={
+                "name": "Basic User",
+                "email": "basic-verification@example.com",
+                "phone": "01000000666",
+            },
+        ).json()
 
         response = client.post(
-            f"/accounts/{user['user_id']}/verification", json={"approved": False}
+            f"/accounts/{user['user_id']}/verification",
+            json={"approved": False},
         )
         assert response.status_code == 200
         assert response.json()["verification_level"] == "Basic"
@@ -356,18 +388,25 @@ def test_rejected_verification_keeps_basic_level():
 
 def test_rejected_verification_does_not_downgrade_verified_customer():
     with TestClient(app) as client:
-        user = client.post("/accounts/register", json={
-            "name": "Verified User", "email": "verified-user@example.com", "phone": "01000000667"
-        }).json()
+        user = client.post(
+            "/accounts/register",
+            json={
+                "name": "Verified User",
+                "email": "verified-user@example.com",
+                "phone": "01000000667",
+            },
+        ).json()
 
         approved = client.post(
-            f"/accounts/{user['user_id']}/verification", json={"approved": True}
+            f"/accounts/{user['user_id']}/verification",
+            json={"approved": True},
         )
         assert approved.status_code == 200
         assert approved.json()["verification_level"] == "Verified"
 
         rejected = client.post(
-            f"/accounts/{user['user_id']}/verification", json={"approved": False}
+            f"/accounts/{user['user_id']}/verification",
+            json={"approved": False},
         )
         assert rejected.status_code == 200
         assert rejected.json()["verification_level"] == "Verified"
@@ -399,6 +438,7 @@ def test_update_service_rejects_duplicate_name_within_same_biller():
     with TestClient(app) as client:
         biller = client.post("/billers", json={"name": "UpdateCo"}).json()
         biller_id = biller["biller_id"]
+
         first = client.post(
             f"/billers/{biller_id}/services",
             json={"name": "Electricity", "service_type": "electricity"},
@@ -426,7 +466,11 @@ def test_service_update_does_not_allow_changing_service_or_biller_ids():
 
         response = client.patch(
             f"/billers/services/{service['service_id']}",
-            json={"service_id": 9999, "biller_id": other_biller["biller_id"], "name": "Power"},
+            json={
+                "service_id": 9999,
+                "biller_id": other_biller["biller_id"],
+                "name": "Power",
+            },
         )
 
         assert response.status_code == 200
@@ -451,13 +495,14 @@ def test_biller_catalog_rolls_back_when_commit_fails(monkeypatch):
             raise RuntimeError("simulated database commit failure")
 
         monkeypatch.setattr(db, "commit", fail_commit)
+
         try:
             create_service(
                 db,
                 biller.biller_id,
                 ServiceCreate(name="Electricity", service_type="electricity"),
             )
-            assert False, "Expected commit failure"
+            raise AssertionError("Expected commit failure")
         except RuntimeError as exc:
             assert "simulated database commit failure" in str(exc)
 

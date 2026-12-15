@@ -53,6 +53,7 @@ def update_biller(db: Session, biller_id: int, data):
     return obj
 
 
+
 def create_service(db: Session, biller_id: int, data):
     biller = (
         db.query(Biller)
@@ -61,28 +62,34 @@ def create_service(db: Session, biller_id: int, data):
     )
     if not biller:
         raise HTTPException(status_code=404, detail="Active biller not found")
+
     min_amount = (
         data.min_amount if data.min_amount is not None else GLOBAL_MIN_PAYMENT_AMOUNT
     )
     max_amount = (
         data.max_amount if data.max_amount is not None else GLOBAL_MAX_PAYMENT_AMOUNT
     )
+
     if min_amount > max_amount:
-        raise HTTPException(status_code=422, detail="min_amount cannot be greater than max_amount")
+        raise HTTPException(
+            status_code=422,
+            detail="min_amount cannot be greater than max_amount",
+        )
 
     _ensure_service_name_available(db, biller_id, data.name)
+
     service = BillerService(
         biller_id=biller_id,
         name=data.name.strip(),
         service_type=data.service_type,
         min_amount=min_amount,
         max_amount=max_amount,
-    service = BillerService(
-        biller_id=biller_id, name=data.name, service_type=data.service_type
     )
+
     service.required_fields = [
         RequiredField(**field.model_dump()) for field in data.required_fields
     ]
+
     db.add(service)
     _commit_or_rollback(db)
     db.refresh(service)

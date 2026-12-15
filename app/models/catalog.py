@@ -2,7 +2,16 @@
 
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, Numeric, String, Text
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+)
 from sqlalchemy.orm import relationship
 
 from app.config import GLOBAL_MAX_PAYMENT_AMOUNT, GLOBAL_MIN_PAYMENT_AMOUNT
@@ -34,8 +43,12 @@ class BillerService(Base):
     )
     name = Column(String(120), nullable=False)
     service_type = Column(String(40), nullable=False)
-    min_amount = Column(Numeric(10, 2), nullable=False, default=GLOBAL_MIN_PAYMENT_AMOUNT)
-    max_amount = Column(Numeric(10, 2), nullable=False, default=GLOBAL_MAX_PAYMENT_AMOUNT)
+    min_amount = Column(
+        Numeric(10, 2), nullable=False, default=GLOBAL_MIN_PAYMENT_AMOUNT
+    )
+    max_amount = Column(
+        Numeric(10, 2), nullable=False, default=GLOBAL_MAX_PAYMENT_AMOUNT
+    )
     is_active = Column(Boolean, nullable=False, default=True)
     biller = relationship("Biller", back_populates="services")
     required_fields = relationship(

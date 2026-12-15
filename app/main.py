@@ -6,8 +6,8 @@ from sqlalchemy import inspect, text
 
 from app import models  # noqa: F401
 from app.accounts.routes import router as accounts_router
-from app.config import GLOBAL_MAX_PAYMENT_AMOUNT, GLOBAL_MIN_PAYMENT_AMOUNT
 from app.billers.routes import router as billers_router
+from app.config import GLOBAL_MAX_PAYMENT_AMOUNT, GLOBAL_MIN_PAYMENT_AMOUNT
 from app.database import Base, engine
 from app.fees.routes import router as fees_router
 from app.integrations.topupnet_callbacks import router as callbacks_router

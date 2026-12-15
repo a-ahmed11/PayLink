@@ -3,7 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.accounts.schemas import UserCreate, UserOut, VerificationDecision
 from app.accounts.service import (
-    block_customer, decide_verification, register_customer, unblock_customer,
+    block_customer,
+    decide_verification,
+    register_customer,
+    unblock_customer,
 )
 from app.database import get_db
 from app.models.accounts import User
