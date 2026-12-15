@@ -10,6 +10,7 @@ from app.models.reconciliation import (
     ReconciliationReportRecord,
     ReconciliationResolutionRecord,
 )
+from app.models.payment_history import PaymentStatusHistory
 
 __all__ = [
     "Biller",
@@ -21,6 +22,7 @@ __all__ = [
     "ReconciliationDiscrepancyRecord",
     "ReconciliationReportRecord",
     "ReconciliationResolutionRecord",
+    "PaymentStatusHistory",
     "RequiredField",
     "TopUp",
     "User",
