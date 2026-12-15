@@ -40,3 +40,4 @@ def test_reconciliation_report_and_discrepancies_are_persisted():
         assert discrepancies[0].discrepancy_type == "STATUS_MISMATCH"
     finally:
         db.close()
+        engine.dispose()

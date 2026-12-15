@@ -30,6 +30,7 @@ def make_test_app():
             db.close()
 
     test_app = FastAPI()
+    test_app.state.test_engine = engine
     test_app.include_router(callback_router)
     test_app.include_router(reconciliation_router, prefix="/reconciliation")
     test_app.dependency_overrides[get_db] = override_get_db
@@ -106,6 +107,7 @@ def test_topupnet_callback_route_checks_signature_and_logs_callback(monkeypatch)
     assert accepted.json()["duplicate"] is False
     assert accepted.json()["ignored"] is False
     assert duplicate.json()["duplicate"] is True
+    test_app.state.test_engine.dispose()
 
 
 def test_callback_cannot_change_a_final_payment_state(monkeypatch):
@@ -128,7 +130,7 @@ def test_callback_cannot_change_a_final_payment_state(monkeypatch):
     assert response.status_code == 200
     assert response.json()["ignored"] is True
     assert response.json()["ignored_reason"] == "payment_already_final"
-
+    test_app.state.test_engine.dispose()
 
 def test_reconciliation_endpoint_persists_hard_case_7_report():
     test_app, factory = make_test_app()
@@ -146,3 +148,47 @@ def test_reconciliation_endpoint_persists_hard_case_7_report():
     assert payload["discrepancies"][0]["discrepancy_type"] == "STATUS_MISMATCH"
     assert stored.status_code == 200
     assert stored.json()["discrepancies"][0]["reviewed"] is False
+    test_app.state.test_engine.dispose()
+
+
+def test_duplicate_topupnet_callback_publishes_payment_event_only_once(monkeypatch):
+    import app.integrations.topupnet_callbacks as callback_module
+
+    test_app, factory = make_test_app()
+    payment_id = seed_payment(factory, payment_id_status="SentToBiller")
+    monkeypatch.setenv("TOPUPNET_CALLBACK_SECRET", "test-secret")
+    published_events = []
+
+    async def capture_publish(event_name, payload):
+        published_events.append((event_name, dict(payload)))
+        return 1
+
+    monkeypatch.setattr(callback_module.event_bus, "publish", capture_publish)
+    payload = {
+        "callback_id": "CB-DEDUP-ONCE",
+        "payment_reference": str(payment_id),
+        "status": "success",
+    }
+    raw = json.dumps(payload, separators=(",", ":")).encode()
+    signature = sign_callback(raw, "test-secret")
+
+    with TestClient(test_app) as client:
+        first = client.post(
+            "/integrations/callbacks/topupnet",
+            content=raw,
+            headers={"X-TopUpNet-Signature": signature},
+        )
+        second = client.post(
+            "/integrations/callbacks/topupnet",
+            content=raw,
+            headers={"X-TopUpNet-Signature": signature},
+        )
+
+    assert first.status_code == 200
+    assert first.json()["duplicate"] is False
+    assert second.status_code == 200
+    assert second.json()["duplicate"] is True
+    assert len(published_events) == 1
+    assert published_events[0][0] == "topupnet.callback.received"
+    test_app.state.test_engine.dispose()
+

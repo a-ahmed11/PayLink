@@ -1,0 +1,16 @@
+# Mohamed – Phase 2 Hard Case Test Matrix
+
+The project brief requires an automated test for each of the eight hard cases. This matrix shows what the current Mohamed-owned modules prove and what still needs a cross-module integration test.
+
+| # | Hard case | Current test evidence | Module-level result | Remaining end-to-end proof |
+|---|---|---|---|---|
+| 1 | Duplicate payment request | Payment Processing tests are not owned by Mohamed | Not assessed here | Rawan must prove same idempotency key returns the original result and charges once. |
+| 2 | ElectroCo timeout (12 seconds) | `tests/unit/integrations/test_biller_adapters.py::test_electroco_timeout_is_not_treated_as_failure` | Timeout is raised as `BillerTimeoutError`, not a confirmed failure | Rawan + Moataz must prove Payment becomes `Unknown` and funds remain held. |
+| 3 | AquaCo payment failure | `tests/unit/integrations/test_biller_adapters.py::test_aquaco_adapter_xml_inquiry_payment_and_overpayment_mapping` | AquaCo refusal is normalized to `FAILED` | Rawan + Moataz + Mohamed must prove Failed state, hold release and customer SMS. |
+| 4 | Concurrent wallet payments | No Mohamed-owned test | Not assessed here | Moataz + Rawan must prove one payment succeeds, the other is rejected, and balance never goes negative. |
+| 5 | SMS provider failure | `tests/unit/notifications/test_notifications.py::test_sms_is_marked_undelivered_after_three_retries_but_push_is_separate`; `tests/unit/notifications/test_notification_observer.py::test_sms_outage_does_not_escape_publisher_and_retries_to_undelivered` | Initial send plus three retries; final status is `Undelivered`; event publisher receives no subscriber exception | Rawan + Ahmed must demonstrate the real Payment completes while notification delivery is failing in the selected event architecture. |
+| 6 | Duplicate TopUpNet callback | `tests/unit/integrations/test_topupnet_callbacks.py::test_duplicate_topupnet_callback_is_ignored_and_counted`; `tests/integration/test_callbacks_and_reconciliation_routes.py::test_duplicate_topupnet_callback_publishes_payment_event_only_once` | Duplicate is recorded/ignored; only the first accepted callback publishes the event | Rawan must prove the event consumer changes Payment/Wallet exactly once. |
+| 7 | Reconciliation mismatch | `tests/unit/reconciliation/test_reconciliation.py::test_failed_in_paylink_but_success_in_biller_is_flagged_not_overwritten`; `tests/integration/test_callbacks_and_reconciliation_routes.py::test_reconciliation_endpoint_persists_hard_case_7_report` | Mismatch is persisted and flagged for review; no silent overwrite | Team support workflow/report review is still required. |
+| 8 | Add new biller without changing existing modules | `tests/unit/integrations/test_new_biller_extensibility.py::test_new_biller_adapter_can_be_added_by_new_module_and_configuration` | A separate adapter module and config entry are loaded without editing Factory selection code | The team should repeat the same proof against the final Payment Processing module and verify no other module files change. |
+
+A module-level test is not a substitute for the assignment's full end-to-end behavior when the required state transition or wallet operation belongs to another module.

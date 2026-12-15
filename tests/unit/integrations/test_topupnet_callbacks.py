@@ -19,7 +19,9 @@ def make_session():
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine)()
+    db = sessionmaker(bind=engine)()
+    db.info["test_engine"] = engine
+    return db
 
 
 def test_callback_signature_verification():
@@ -46,7 +48,9 @@ def test_duplicate_topupnet_callback_is_ignored_and_counted():
         assert record.duplicate_count == 1
         assert record.outcome == "SUCCESS"
     finally:
+        engine = db.info.pop("test_engine")
         db.close()
+        engine.dispose()
 
 
 def test_callback_without_known_payment_is_logged_but_not_published():
@@ -66,4 +70,6 @@ def test_callback_without_known_payment_is_logged_but_not_published():
         assert record.ignored_reason == "payment_not_found_or_reference_not_numeric"
         assert json.loads(record.payload_json)["status"] == "failed"
     finally:
+        engine = db.info.pop("test_engine")
         db.close()
+        engine.dispose()

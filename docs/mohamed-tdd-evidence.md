@@ -1,26 +1,23 @@
 # Mohamed – TDD Evidence Checklist
 
-The tests in this branch cover adapter protocol mapping, timeout behavior, TopUpNet callback deduplication, notification retries, Observer delivery, and reconciliation mismatches. This document is a checklist, not a claim that Git already proves a Red–Green–Refactor commit sequence.
+This document is a record template and a guide. It does **not** claim that the existing Git history already proves Red–Green–Refactor. The Phase 2 implementation and tests in this ZIP were added to the current working snapshot; no fake historical commits were created.
 
-For at least three selected features, preserve the actual sequence in Git:
+The assignment requires at least three features whose actual commit history shows:
 
-1. Commit the new failing test first (`test-first` commit).
-2. Commit the minimal implementation that makes it pass (`implementation` commit).
-3. Commit cleanup/refactoring while keeping the tests green (`refactor` commit).
+1. A failing test committed first (Red).
+2. The minimum implementation committed next (Green).
+3. A cleanup/refactor committed while keeping tests green (Refactor).
 
-Suggested features owned by Mohamed:
+## Suggested features to use for a genuine TDD sequence
 
-- ElectroCo timeout is raised distinctly and is not treated as a confirmed failure.
-- Duplicate TopUpNet callback is ignored/logged after the first receipt.
-- Failed SMS/Email delivery becomes Undelivered after three retries.
-- Reconciliation flags PayLink Failed / biller Success without silently overwriting the payment state.
+Choose a genuinely new change or a new edge case that is not already implemented. For example:
 
-Example commit labels:
+- a missing ElectroCo response-validation rule agreed by the team;
+- an additional TopUpNet callback validation rule from the confirmed provider contract;
+- a newly agreed reconciliation column alias or malformed-file rule.
 
-```text
-test: add failing test for duplicate TopUpNet callbacks
-feat: persist and deduplicate TopUpNet callback receipts
-refactor: extract callback signature verification helper
-```
+Do not use a feature that is already implemented and then pretend the test preceded its implementation. Do not rewrite or backdate Git history to create the appearance of TDD.
 
-Do not create fake historical commits. The actual commit history must show the tests were committed before their implementation.
+## Record the real commits
+
+Complete one row per feature only after the commits exist:

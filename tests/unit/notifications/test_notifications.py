@@ -19,7 +19,9 @@ def make_session():
         "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
     )
     Base.metadata.create_all(bind=engine)
-    return sessionmaker(bind=engine)()
+    db = sessionmaker(bind=engine)()
+    db.info["test_engine"] = engine
+    return db
 
 
 def test_sms_is_marked_undelivered_after_three_retries_but_push_is_separate():
@@ -51,8 +53,9 @@ def test_sms_is_marked_undelivered_after_three_retries_but_push_is_separate():
         assert push_record.status == "Delivered"
         assert len(sms.sent_messages) == 4
     finally:
+        engine = db.info.pop("test_engine")
         db.close()
-
+        engine.dispose()
 
 def test_sms_retry_can_succeed_and_stops_after_delivery():
     db = make_session()
@@ -74,8 +77,9 @@ def test_sms_retry_can_succeed_and_stops_after_delivery():
         assert asyncio.run(command.execute()) is True
         assert len(sms.sent_messages) == 2
     finally:
+        engine = db.info.pop("test_engine")
         db.close()
-
+        engine.dispose()
 
 def test_email_retry_is_supported_and_push_retry_is_not_assumed():
     db = make_session()
@@ -100,4 +104,6 @@ def test_email_retry_is_supported_and_push_retry_is_not_assumed():
         assert not asyncio.run(service.retry_notification(push_record.notification_id))
         assert push_record.retry_count == 0
     finally:
+        engine = db.info.pop("test_engine")
         db.close()
+        engine.dispose()

@@ -45,3 +45,6 @@ The SQLite database file `paylink.db` is created in the current working director
 
 The Biller Integration, Notifications, and Reconciliation implementation notes and local mock-server instructions are collected in [docs/README_mohamed.md](docs/README_mohamed.md). These modules use provisional local mock contracts where the assignment does not specify vendor endpoint paths, payload fields, or authentication details.
 
+## update 
+Mohamed's Phase 2 verification, remaining team dependencies, hard-case test matrix and pattern mapping are summarized in [docs/MOHAMED_PHASE2_COMPLETION.md](docs/MOHAMED_PHASE2_COMPLETION.md).
+

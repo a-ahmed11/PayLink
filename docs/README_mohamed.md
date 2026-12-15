@@ -17,6 +17,18 @@ This folder documents the independently implemented parts of Mohamed's Phase 2 r
 - Files added/updated against the uploaded ZIP: [MOHAMED_CHANGED_FILES.md](MOHAMED_CHANGED_FILES.md)
 - Prompt log draft: [mohamed-phase2-prompt-log.md](mohamed-phase2-prompt-log.md)
 - TDD evidence checklist: [mohamed-tdd-evidence.md](mohamed-tdd-evidence.md)
+- Pattern-to-folder mapping: [patterns/PATTERN_FOLDER_MAPPING.md](patterns/PATTERN_FOLDER_MAPPING.md)
+- Joint event-driven architecture ADR draft: [adr/ADR-003-event-driven-notifications-reconciliation.md](adr/ADR-003-event-driven-notifications-reconciliation.md)
+
+## Evidence, tests and status
+
+- Phase 2 completion summary and team dependencies: [MOHAMED_PHASE2_COMPLETION.md](MOHAMED_PHASE2_COMPLETION.md)
+- Detailed implementation status: [MOHAMED_PHASE2_STATUS.md](MOHAMED_PHASE2_STATUS.md)
+- Hard-case test matrix: [phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md](phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md)
+- Files added/updated against the uploaded ZIP: [MOHAMED_CHANGED_FILES.md](MOHAMED_CHANGED_FILES.md)
+- Prompt log: [prompt-log.md](prompt-log.md)
+- TDD evidence template and procedure: [mohamed-tdd-evidence.md](mohamed-tdd-evidence.md)
+
 
 ## Local development quick start (Windows PowerShell)
 
@@ -28,10 +40,13 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m pytest -q
-python -m pytest --cov=app --cov-report=term-missing
-```
-
 The coverage command reports line coverage for the whole `app` package. The current working-copy result is 85%; CI coverage enforcement/reporting still needs to be aligned by the DevOps owner.
+```markdown
+python -m pytest -q --cov=app --cov-report=term
+python -m coverage report --include="app/integrations/*,app/notifications/*,app/reconciliation/*,app/events/*"
+
+Latest verification in this snapshot: 54 tests passed; 85% coverage for all `app` code; 86% combined coverage for Integrations, Notifications, Reconciliation and Events. Run the commands again after merging with teammates, because the result can change.
+
 
 Run each mock server in a separate terminal:
 

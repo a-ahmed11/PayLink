@@ -35,3 +35,4 @@ def test_unknown_payment_resolution_candidates_are_persisted():
         assert resolution.applied == 0
     finally:
         db.close()
+        engine.dispose()
