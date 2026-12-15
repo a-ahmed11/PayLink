@@ -1,3 +1,4 @@
+
 """Import every model here so SQLAlchemy metadata knows all tables."""
 
 from app.models.accounts import LedgerEntry, TopUp, User, Wallet

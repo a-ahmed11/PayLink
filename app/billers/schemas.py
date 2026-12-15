@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -12,6 +14,12 @@ class RequiredFieldCreate(BaseModel):
 class ServiceCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     service_type: str = Field(min_length=1, max_length=40)
+    min_amount: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
+    max_amount: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
     required_fields: list[RequiredFieldCreate] = Field(default_factory=list)
 
 
@@ -29,6 +37,12 @@ class BillerUpdate(BaseModel):
 class ServiceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     service_type: str | None = None
+    min_amount: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
+    max_amount: Decimal | None = Field(
+        default=None, gt=0, max_digits=10, decimal_places=2
+    )
     is_active: bool | None = None
 
 
@@ -48,6 +62,8 @@ class ServiceOut(BaseModel):
     biller_id: int
     name: str
     service_type: str
+    min_amount: Decimal
+    max_amount: Decimal
     is_active: bool
     required_fields: list[RequiredFieldOut]
 
