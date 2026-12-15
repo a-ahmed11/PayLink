@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.accounts.schemas import UserCreate, UserOut, VerificationDecision
-from app.accounts.service import decide_verification, register_customer
+from app.accounts.service import (
+    block_customer, decide_verification, register_customer, unblock_customer,
+)
 from app.database import get_db
 from app.models.accounts import User
 
@@ -31,3 +33,15 @@ def verify_customer(
 ):
     """Apply an externally approved/rejected verification decision (demo workflow)."""
     return decide_verification(db, user_id, decision.approved)
+
+
+@router.post("/{user_id}/block", response_model=UserOut)
+def block_customer_route(user_id: int, db: Session = Depends(get_db)):
+    """Block a customer account."""
+    return block_customer(db, user_id)
+
+
+@router.post("/{user_id}/unblock", response_model=UserOut)
+def unblock_customer_route(user_id: int, db: Session = Depends(get_db)):
+    """Unblock a customer account and restore Active status."""
+    return unblock_customer(db, user_id)
