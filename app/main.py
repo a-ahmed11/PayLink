@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 
+from dotenv import load_dotenv
 from fastapi import FastAPI
 
 from app import models  # noqa: F401
@@ -7,7 +8,12 @@ from app.accounts.routes import router as accounts_router
 from app.billers.routes import router as billers_router
 from app.database import Base, engine
 from app.fees.routes import router as fees_router
+from app.integrations.topupnet_callbacks import router as callbacks_router
+from app.notifications import bootstrap as _notification_bootstrap  # noqa: F401
+from app.reconciliation.routes import router as reconciliation_router
 from app.wallet.routes import router as wallet_router
+
+load_dotenv()
 
 
 @asynccontextmanager
@@ -24,6 +30,8 @@ app.include_router(accounts_router, prefix="/accounts")
 app.include_router(wallet_router, prefix="/wallets")
 app.include_router(billers_router, prefix="/billers")
 app.include_router(fees_router, prefix="/fees")
+app.include_router(callbacks_router)
+app.include_router(reconciliation_router, prefix="/reconciliation")
 
 
 @app.get("/")

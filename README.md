@@ -40,3 +40,11 @@ The SQLite database file `paylink.db` is created in the current working director
 - Biller create/update endpoints are demonstration admin operations and currently have no role-based access control.
 - SQLite is configured for local development. `create_all` creates missing tables but does not migrate existing schemas; delete/backup the local DB before schema resets, or introduce Alembic migrations.
 - Wallet hold/release/charge ledger operations are designed to be integrated by the Payments owner; this module provides the ledger model and read path but does not independently expose payment hold endpoints.
+
+## Phase 2 – Mohamed's implementation notes
+
+The Biller Integration, Notifications, and Reconciliation implementation notes and local mock-server instructions are collected in [docs/README_mohamed.md](docs/README_mohamed.md). These modules use provisional local mock contracts where the assignment does not specify vendor endpoint paths, payload fields, or authentication details.
+
+## update 
+Mohamed's Phase 2 verification, remaining team dependencies, hard-case test matrix and pattern mapping are summarized in [docs/MOHAMED_PHASE2_COMPLETION.md](docs/MOHAMED_PHASE2_COMPLETION.md).
+

@@ -194,3 +194,23 @@ Reviewed the generated User Stories to ensure they were consistent with the orig
 **Result:**
 
 Completed the remaining User Stories and maintained a consistent structure across the project's requirements documentation
+
+## Phase 2 – Mohamed's Integration, Notifications and Reconciliation Work
+
+> The following six entries are concise summaries of the Phase 2 prompt/review work, carried over from `docs/mohamed-phase2-prompt-log.md`. They are not guaranteed to be verbatim prompt transcripts. Before final submission, Mohamed should confirm the dates and tool/model details and replace each summary with the exact prompt text if the instructor expects full prompt wording.
+
+| Date | Author | Stage | Tool and model | Prompt / request summary | AI answer summary | Verdict (accepted, fixed or rejected) and critique |
+|---|---|---|---|---|---|---|
+| 2026-12-14 | Mohamed | Integration design | ChatGPT (model to confirm) | Implement a shared biller adapter contract and an extensible factory based on the existing project design. | Added an async adapter interface, registry/factory and tests. | **Fixed:** kept the factory as a registry with dependency injection instead of hard-coded provider branches. |
+| 2026-12-14 | Mohamed | Biller integration | ChatGPT (model to confirm) | Implement ElectroCo, AquaCo and TopUpNet adapters and local mock servers without inventing undocumented production details. | Added REST/JSON, SOAP-style XML and asynchronous REST adapter examples. | **Fixed:** endpoint paths and payload fields were labelled as provisional mock contracts because the brief does not specify complete provider schemas. |
+| 2026-12-14 | Mohamed | Resilience | ChatGPT (model to confirm) | Handle 10-second biller timeouts and safely retry payments that become Unknown. | Proposed timeout mapping and retry behavior. | **Rejected:** retrying the payment POST after timeout could duplicate a charge. Status queries are used for Unknown payments instead. |
+| 2026-12-14 | Mohamed | Notifications | ChatGPT (model to confirm) | Implement SMS/Push notification handling and failed-delivery retries. | Added observer, providers, templates and retry command. | **Fixed:** Push was not automatically given the SMS/Email retry policy; provider failure is kept separate from payment outcome. |
+| 2026-12-14 | Mohamed | Reconciliation | ChatGPT (model to confirm) | Reconcile settlement entries against PayLink payments and report discrepancies. | Added exact-decimal CSV parsing, matching report and resolution candidates. | **Rejected:** silently overwriting a PayLink Failed payment when the biller says Success is unsafe; the mismatch is flagged for review. |
+| 2026-12-14 | Mohamed | ElectroCo v2 | ChatGPT (model to confirm) | Isolate API v2 field changes, piaster conversion and request signing inside ElectroCo integration. | Added a configurable v2 adapter and signed mock contract. | **Fixed:** exact v2 field names and signature rules are absent from the brief, so the local defaults are documented as provisional pending confirmation. |
+
+### Phase 2 prompt-log follow-up
+
+- Confirm the date and tool/model for each entry against the actual work history.
+- Replace the summary with the exact prompt where the original wording is available.
+- Keep any real screenshots, commit links or outputs as evidence; do not invent them.
+- Add further entries if more AI suggestions are rejected or corrected during final integration.
