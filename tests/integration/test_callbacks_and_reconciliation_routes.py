@@ -1,4 +1,5 @@
 import json
+from uuid import uuid4
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -67,6 +68,8 @@ def seed_payment(factory, *, payment_id_status="Failed"):
             fee="2.50",
             total_amount="352.50",
             status=payment_id_status,
+            idempotency_key=f"seed-{uuid4().hex}",
+            request_hash=uuid4().hex,
         )
         db.add(payment)
         db.commit()
