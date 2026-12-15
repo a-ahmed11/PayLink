@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install ruff pytest
+          pip install ruff
 
       - name: Check Python syntax
         run: python -m compileall -q .
@@ -32,5 +32,16 @@ jobs:
       - name: Run Linter
         run: ruff check .
 
-      - name: Run Tests
-        run: pytest -q
+      - name: Run Tests and Check Domain Logic Coverage
+        run: |
+          pytest \
+            --cov=app.accounts.service \
+            --cov=app.billers.service \
+            --cov=app.fees.service \
+            --cov=app.payments.service \
+            --cov=app.payments.status \
+            --cov=app.payments.validation \
+            --cov=app.wallet.service \
+            --cov=app.reconciliation.service \
+            --cov-report=term-missing \
+            --cov-fail-under=70
