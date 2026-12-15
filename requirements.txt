@@ -5,6 +5,3 @@ python-dotenv
 email-validator
 pytest
 httpx
-pytest-cov
-
-

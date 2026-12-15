@@ -8,7 +8,6 @@ class ServiceType(str, Enum):
     mobile = "mobile"
     internet = "internet"
 
-
 def calculate_fee(amount: Decimal, service_type: str) -> Decimal:
 
     if service_type in ["electricity", "water"]:
@@ -26,3 +25,5 @@ def calculate_fee(amount: Decimal, service_type: str) -> Decimal:
 
     else:
         raise ValueError("Unsupported service type")
+
+

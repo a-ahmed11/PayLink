@@ -14,9 +14,11 @@ class ServiceType(str, Enum):
     MOBILE = "mobile"
     INTERNET = "internet"
 
-
 @router.get("/calculateFee")
-def calculateFee(amount: Decimal, service_type: ServiceType):
+def calculateFee(
+    amount: Decimal,
+    service_type: ServiceType
+):
 
     fee = calculate_fee(amount, service_type.value)
 
@@ -24,5 +26,5 @@ def calculateFee(amount: Decimal, service_type: ServiceType):
         "amount": amount,
         "service_type": service_type.value,
         "fee": fee,
-        "total": amount + fee,
+        "total": amount + fee
     }
