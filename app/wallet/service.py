@@ -33,18 +33,23 @@ def wallet_for_user(db: Session, user_id: int):
 
 def balances(db: Session, wallet_id: int):
     # Signed ledger arithmetic; balances are never stored as mutable columns.
-    rows = db.query(
-        LedgerEntry.bucket,
-        func.coalesce(
-            func.sum(
-                case(
-                    (LedgerEntry.direction == "credit", LedgerEntry.amount),
-                    else_=-LedgerEntry.amount,
-                )
+    rows = (
+        db.query(
+            LedgerEntry.bucket,
+            func.coalesce(
+                func.sum(
+                    case(
+                        (LedgerEntry.direction == "credit", LedgerEntry.amount),
+                        else_=-LedgerEntry.amount,
+                    )
+                ),
+                0,
             ),
-            0,
-        ),
-    ).filter(LedgerEntry.wallet_id == wallet_id).group_by(LedgerEntry.bucket).all()
+        )
+        .filter(LedgerEntry.wallet_id == wallet_id)
+        .group_by(LedgerEntry.bucket)
+        .all()
+    )
     result = {"available": Decimal("0.00"), "held": Decimal("0.00")}
     for bucket, amount in rows:
         result[bucket] = Decimal(str(amount)).quantize(CENT)
@@ -70,7 +75,13 @@ def wallet_details(db: Session, user_id: int):
     }
 
 
-def top_up(db: Session, user_id: int, amount: Decimal, method: str, simulate_success: bool = True):
+def top_up(
+    db: Session,
+    user_id: int,
+    amount: Decimal,
+    method: str,
+    simulate_success: bool = True,
+):
     if method not in SUPPORTED_METHODS:
         raise HTTPException(
             status_code=422,

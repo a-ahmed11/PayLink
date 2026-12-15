@@ -6,9 +6,17 @@ from app.models.accounts import User, Wallet
 
 
 def register_customer(db: Session, data):
-    if db.query(User).filter((User.email == data.email) | (User.phone == data.phone)).first():
-        raise HTTPException(status_code=409, detail="Email or phone is already registered")
-    user = User(name=data.name.strip(), email=str(data.email).lower(), phone=data.phone.strip())
+    if (
+        db.query(User)
+        .filter((User.email == data.email) | (User.phone == data.phone))
+        .first()
+    ):
+        raise HTTPException(
+            status_code=409, detail="Email or phone is already registered"
+        )
+    user = User(
+        name=data.name.strip(), email=str(data.email).lower(), phone=data.phone.strip()
+    )
     user.wallet = Wallet()
     db.add(user)
     try:
