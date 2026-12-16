@@ -20,7 +20,9 @@ def _load_adapter_class(import_path: str) -> type[BillerAdapter]:
         adapter_class = getattr(module, class_name)
     except (ValueError, ImportError, AttributeError) as exc:
         raise ValueError(f"Invalid adapter import path: {import_path}") from exc
-    if not isinstance(adapter_class, type) or not issubclass(adapter_class, BillerAdapter):
+    if not isinstance(adapter_class, type) or not issubclass(
+        adapter_class, BillerAdapter
+    ):
         raise TypeError(f"Configured class is not a BillerAdapter: {import_path}")
     return adapter_class
 

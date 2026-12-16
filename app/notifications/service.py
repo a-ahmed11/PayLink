@@ -32,7 +32,9 @@ class NotificationService:
         if max_retries < 0:
             raise ValueError("max_retries cannot be negative")
         self.db = db
-        self.providers = {name.casefold(): provider for name, provider in providers.items()}
+        self.providers = {
+            name.casefold(): provider for name, provider in providers.items()
+        }
         self.max_retries = max_retries
 
     def _create_record(

@@ -1,7 +1,13 @@
-﻿"""Import every model here so SQLAlchemy metadata knows all tables."""
+"""Import every model here so SQLAlchemy metadata knows all tables."""
 
 from app.models.accounts import LedgerEntry, TopUp, User, Wallet
-from app.models.catalog import Biller, BillerService, RequiredField
+from app.models.catalog import (
+    Biller,
+    BillerPromotion,
+    BillerService,
+    RequiredField,
+)
+from app.models.fraud import FraudAttempt
 from app.models.integration import BillerCallbackRecord
 from app.models.notifications import NotificationRecord
 from app.models.payment import Payment
@@ -15,7 +21,9 @@ from app.models.reconciliation import (
 __all__ = [
     "Biller",
     "BillerCallbackRecord",
+    "BillerPromotion",
     "BillerService",
+    "FraudAttempt",
     "LedgerEntry",
     "NotificationRecord",
     "Payment",

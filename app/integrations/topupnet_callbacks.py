@@ -137,7 +137,9 @@ async def receive_topupnet_callback(
             status_code=503, detail="TopUpNet callback secret is not configured"
         )
     if not verify_callback_signature(raw_body, x_topupnet_signature or "", secret):
-        raise HTTPException(status_code=401, detail="Invalid TopUpNet callback signature")
+        raise HTTPException(
+            status_code=401, detail="Invalid TopUpNet callback signature"
+        )
     try:
         callback = TopUpNetCallback.model_validate_json(raw_body)
     except ValidationError as exc:

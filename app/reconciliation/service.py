@@ -79,7 +79,11 @@ class ReconciliationService:
                     raise SettlementFileError(
                         f"Settlement CSV row {line_number} has an invalid amount"
                     ) from exc
-                if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -2:
+                if (
+                    not amount.is_finite()
+                    or amount < 0
+                    or amount.as_tuple().exponent < -2
+                ):
                     raise SettlementFileError(
                         f"Settlement CSV row {line_number} amount must be non-negative with at most 2 decimals"
                     )
@@ -88,7 +92,9 @@ class ReconciliationService:
                         payment_reference=reference,
                         amount=amount.quantize(Decimal("0.01")),
                         status=status,
-                        biller_reference=(normalized_row.get("biller_reference") or None),
+                        biller_reference=(
+                            normalized_row.get("biller_reference") or None
+                        ),
                     )
                 )
             return entries

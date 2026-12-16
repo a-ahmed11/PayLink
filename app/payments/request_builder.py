@@ -35,3 +35,11 @@ def build_biller_request(
         "customer_fields": customer_fields,
         "idempotency_key": payment.idempotency_key,
     }
+
+
+def build_adapter_request(biller_request: dict) -> dict:
+    return {
+        "payment_reference": str(biller_request["payment_id"]),
+        "amount": biller_request["amount"],
+        **biller_request["customer_fields"],
+    }

@@ -41,7 +41,9 @@ class MockNotificationProvider:
                 delivered=True,
                 provider_reference=f"{self.provider_name}-{len(self.sent_messages)}",
             )
-        return DeliveryResult(delivered=False, error=f"{self.provider_name} unavailable")
+        return DeliveryResult(
+            delivered=False, error=f"{self.provider_name} unavailable"
+        )
 
 
 class MockSMSProvider(MockNotificationProvider):

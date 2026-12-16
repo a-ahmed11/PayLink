@@ -87,7 +87,9 @@ async def decide_callback(
                 status_code=503, detail="TOPUPNET_CALLBACK_SECRET is not configured"
             )
         raw_body = json.dumps(callback_payload, separators=(",", ":")).encode("utf-8")
-        signature = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+        signature = hmac.new(
+            secret.encode("utf-8"), raw_body, hashlib.sha256
+        ).hexdigest()
         try:
             async with httpx.AsyncClient(timeout=5.0) as client:
                 response = await client.post(

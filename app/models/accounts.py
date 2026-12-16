@@ -11,6 +11,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -86,6 +87,17 @@ class LedgerEntry(Base):
     )
 
     wallet = relationship("Wallet", back_populates="ledger_entries")
+
+
+Index(
+    "uq_ledger_commission_reference",
+    LedgerEntry.wallet_id,
+    LedgerEntry.reference,
+    unique=True,
+    sqlite_where=(
+        (LedgerEntry.entry_type == "Commission") & (LedgerEntry.reference.isnot(None))
+    ),
+)
 
 
 class TopUp(Base):

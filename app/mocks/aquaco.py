@@ -69,7 +69,9 @@ async def soap_endpoint(request: Request):
         try:
             amount = Decimal(values.get("PaymentAmount", ""))
         except InvalidOperation as exc:
-            raise HTTPException(status_code=422, detail="Invalid PaymentAmount") from exc
+            raise HTTPException(
+                status_code=422, detail="Invalid PaymentAmount"
+            ) from exc
         if not reference or not account or amount <= 0:
             raise HTTPException(status_code=422, detail="Invalid payment request")
         if reference in _payments:

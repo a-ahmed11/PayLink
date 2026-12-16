@@ -33,7 +33,9 @@ def _v2_signature(method: str, path: str, body: bytes, secret: str) -> str:
 
 
 async def _verify_v2(request: Request, supplied_signature: str | None) -> bytes:
-    secret = os.getenv("ELECTROCO_V2_SIGNING_SECRET", "replace-with-local-electroco-v2-secret")
+    secret = os.getenv(
+        "ELECTROCO_V2_SIGNING_SECRET", "replace-with-local-electroco-v2-secret"
+    )
     body = await request.body()
     expected = _v2_signature(request.method, request.url.path, body, secret)
     if not supplied_signature or not hmac.compare_digest(expected, supplied_signature):
@@ -112,7 +114,9 @@ async def inquiry_v2(
         payload = json.loads(body)
         meter = str(payload["meterId"])
     except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail="Invalid v2 inquiry payload") from exc
+        raise HTTPException(
+            status_code=422, detail="Invalid v2 inquiry payload"
+        ) from exc
     if not meter:
         raise HTTPException(status_code=422, detail="meterId is required")
     return {
@@ -134,7 +138,9 @@ async def pay_v2(
         amount_piasters = int(payload["amountPiasters"])
         meter = str(payload["meterId"])
     except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=422, detail="Invalid v2 payment payload") from exc
+        raise HTTPException(
+            status_code=422, detail="Invalid v2 payment payload"
+        ) from exc
     if amount_piasters <= 0 or not meter:
         raise HTTPException(status_code=422, detail="Invalid payment values")
     result = _payments.get(reference)

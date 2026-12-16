@@ -47,5 +47,10 @@ class Payment(Base):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+    agent_id = Column(
+        Integer,
+        ForeignKey("users.user_id"),
+        nullable=True,
+    )
 
     status_history = relationship("PaymentStatusHistory", back_populates="payment")

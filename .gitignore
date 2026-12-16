@@ -18,3 +18,7 @@ venv/
 # System files
 .DS_Store
 Thumbs.db
+
+# Local SQLite database (never commit real or test customer data)
+paylink.db
+*.sqlite3
