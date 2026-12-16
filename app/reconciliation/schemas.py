@@ -67,5 +67,7 @@ class ReconciliationReport:
             "mismatch_count": self.mismatch_count,
             "unmatched_count": self.unmatched_count,
             "discrepancies": [item.as_dict() for item in self.discrepancies],
-            "resolution_candidates": [asdict(item) for item in self.resolution_candidates],
+            "resolution_candidates": [
+                asdict(item) for item in self.resolution_candidates
+            ],
         }

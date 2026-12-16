@@ -16,7 +16,7 @@ router = APIRouter(tags=["Accounts"])
 
 @router.post("/register", response_model=UserOut, status_code=201)
 def register(data: UserCreate, db: Session = Depends(get_db)):
-    """Register a customer and create their initially empty wallet."""
+    """Register an agent or customer and create their wallet."""
     return register_customer(db, data)
 
 

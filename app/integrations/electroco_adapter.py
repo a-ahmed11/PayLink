@@ -110,9 +110,7 @@ class ElectroCoAdapter(HttpBillerAdapter):
         payment_reference = self._required_text(
             {"payment_reference": payment_ref}, "payment_reference"
         )
-        response = await self.request(
-            "GET", f"/v1/payments/{payment_reference}"
-        )
+        response = await self.request("GET", f"/v1/payments/{payment_reference}")
         payload = self.parse_json(response)
         return {
             "status": self._normalize_status(payload.get("status")),

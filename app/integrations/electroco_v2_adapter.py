@@ -67,8 +67,14 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
             piasters = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
             raise BillerProtocolError("ElectroCo v2 returned invalid piasters") from exc
-        if not piasters.is_finite() or piasters < 0 or piasters != piasters.to_integral_value():
-            raise BillerProtocolError("ElectroCo v2 piaster amount must be a non-negative integer")
+        if (
+            not piasters.is_finite()
+            or piasters < 0
+            or piasters != piasters.to_integral_value()
+        ):
+            raise BillerProtocolError(
+                "ElectroCo v2 piaster amount must be a non-negative integer"
+            )
         return (piasters / Decimal("100")).quantize(Decimal("0.01"))
 
     def _signature(self, method: str, path: str, body: bytes) -> str:

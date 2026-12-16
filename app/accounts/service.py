@@ -14,19 +14,29 @@ def register_customer(db: Session, data):
         raise HTTPException(
             status_code=409, detail="Email or phone is already registered"
         )
+
     user = User(
-        name=data.name.strip(), email=str(data.email).lower(), phone=data.phone.strip()
+        name=data.name.strip(),
+        email=str(data.email).lower(),
+        phone=data.phone.strip(),
+        role=data.role,
     )
+
+    # Every registered user gets an initially empty wallet.
     user.wallet = Wallet()
+
     db.add(user)
+
     try:
         db.commit()
         db.refresh(user)
+
     except IntegrityError as err:
         db.rollback()
         raise HTTPException(
             status_code=409, detail="Email or phone is already registered"
         ) from err
+
     return user
 
 

@@ -58,7 +58,11 @@ class TopUpNetAdapter(HttpBillerAdapter):
         if provider_status not in {"accepted", "success", "failed"}:
             raise BillerProtocolError("TopUpNet returned an unsupported status")
         # The brief says the first response is accepted; the final outcome is a callback.
-        normalized = "SENT_TO_BILLER" if provider_status == "accepted" else provider_status.upper()
+        normalized = (
+            "SENT_TO_BILLER"
+            if provider_status == "accepted"
+            else provider_status.upper()
+        )
         return {
             "status": normalized,
             "payment_reference": payment_reference.strip(),
@@ -69,9 +73,7 @@ class TopUpNetAdapter(HttpBillerAdapter):
     async def query_status(self, payment_ref: str) -> Mapping[str, Any]:
         if not isinstance(payment_ref, str) or not payment_ref.strip():
             raise ValueError("payment_ref must be a non-empty string")
-        response = await self.request(
-            "GET", f"/topups/{payment_ref.strip()}"
-        )
+        response = await self.request("GET", f"/topups/{payment_ref.strip()}")
         payload = self.parse_json(response)
         status = str(payload.get("status", "")).casefold()
         mapping = {

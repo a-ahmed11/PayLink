@@ -161,24 +161,36 @@ def hold_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     ensure_customer_active(db, wallet.user_id)
     entries = _payment_entries(db, wallet_id, reference)
     if entries:
-        raise HTTPException(status_code=409, detail="Payment reference has already been used")
+        raise HTTPException(
+            status_code=409, detail="Payment reference has already been used"
+        )
 
     totals = balances(db, wallet.wallet_id)
     if totals["available"] < amount:
         raise HTTPException(status_code=400, detail="Insufficient available balance")
 
-    db.add_all([
-        LedgerEntry(
-            wallet_id=wallet.wallet_id, entry_type="Hold", bucket="available",
-            direction="debit", amount=amount, reason="Funds held for payment",
-            reference=reference,
-        ),
-        LedgerEntry(
-            wallet_id=wallet.wallet_id, entry_type="Hold", bucket="held",
-            direction="credit", amount=amount, reason="Funds held for payment",
-            reference=reference,
-        ),
-    ])
+    db.add_all(
+        [
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="Hold",
+                bucket="available",
+                direction="debit",
+                amount=amount,
+                reason="Funds held for payment",
+                reference=reference,
+            ),
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="Hold",
+                bucket="held",
+                direction="credit",
+                amount=amount,
+                reason="Funds held for payment",
+                reference=reference,
+            ),
+        ]
+    )
     _commit_or_rollback(db)
     return balances(db, wallet.wallet_id)
 
@@ -189,17 +201,29 @@ def capture_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     wallet = _wallet_for_id(db, wallet_id)
     entries = _payment_entries(db, wallet_id, reference)
     if not any(entry.entry_type == "Hold" for entry in entries):
-        raise HTTPException(status_code=409, detail="No held funds found for this payment")
+        raise HTTPException(
+            status_code=409, detail="No held funds found for this payment"
+        )
     if any(entry.entry_type in {"Capture", "Release"} for entry in entries):
-        raise HTTPException(status_code=409, detail="Payment has already been completed")
+        raise HTTPException(
+            status_code=409, detail="Payment has already been completed"
+        )
     if _held_amount_for_reference(entries) < amount:
-        raise HTTPException(status_code=400, detail="Insufficient held balance for this payment")
+        raise HTTPException(
+            status_code=400, detail="Insufficient held balance for this payment"
+        )
 
-    db.add(LedgerEntry(
-        wallet_id=wallet.wallet_id, entry_type="Capture", bucket="held",
-        direction="debit", amount=amount, reason="Held funds captured after successful payment",
-        reference=reference,
-    ))
+    db.add(
+        LedgerEntry(
+            wallet_id=wallet.wallet_id,
+            entry_type="Capture",
+            bucket="held",
+            direction="debit",
+            amount=amount,
+            reason="Held funds captured after successful payment",
+            reference=reference,
+        )
+    )
     _commit_or_rollback(db)
     return balances(db, wallet.wallet_id)
 
@@ -210,23 +234,39 @@ def release_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     wallet = _wallet_for_id(db, wallet_id)
     entries = _payment_entries(db, wallet_id, reference)
     if not any(entry.entry_type == "Hold" for entry in entries):
-        raise HTTPException(status_code=409, detail="No held funds found for this payment")
+        raise HTTPException(
+            status_code=409, detail="No held funds found for this payment"
+        )
     if any(entry.entry_type in {"Capture", "Release"} for entry in entries):
-        raise HTTPException(status_code=409, detail="Payment has already been completed")
+        raise HTTPException(
+            status_code=409, detail="Payment has already been completed"
+        )
     if _held_amount_for_reference(entries) < amount:
-        raise HTTPException(status_code=400, detail="Insufficient held balance for this payment")
+        raise HTTPException(
+            status_code=400, detail="Insufficient held balance for this payment"
+        )
 
-    db.add_all([
-        LedgerEntry(
-            wallet_id=wallet.wallet_id, entry_type="Release", bucket="held",
-            direction="debit", amount=amount, reason="Held funds released after failed payment",
-            reference=reference,
-        ),
-        LedgerEntry(
-            wallet_id=wallet.wallet_id, entry_type="Release", bucket="available",
-            direction="credit", amount=amount, reason="Held funds returned after failed payment",
-            reference=reference,
-        ),
-    ])
+    db.add_all(
+        [
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="Release",
+                bucket="held",
+                direction="debit",
+                amount=amount,
+                reason="Held funds released after failed payment",
+                reference=reference,
+            ),
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="Release",
+                bucket="available",
+                direction="credit",
+                amount=amount,
+                reason="Held funds returned after failed payment",
+                reference=reference,
+            ),
+        ]
+    )
     _commit_or_rollback(db)
     return balances(db, wallet.wallet_id)

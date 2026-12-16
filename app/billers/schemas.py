@@ -1,4 +1,6 @@
+from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -46,8 +48,20 @@ class ServiceUpdate(BaseModel):
     is_active: bool | None = None
 
 
+class PromotionCreate(BaseModel):
+    start_at: datetime
+    end_at: datetime
+
+
+class PromotionUpdate(BaseModel):
+    start_at: datetime | None = None
+    end_at: datetime | None = None
+    is_active: bool | None = None
+
+
 class RequiredFieldOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     required_field_id: int
     name: str
     label: str
@@ -58,6 +72,7 @@ class RequiredFieldOut(BaseModel):
 
 class ServiceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     service_id: int
     biller_id: int
     name: str
@@ -70,8 +85,36 @@ class ServiceOut(BaseModel):
 
 class BillerOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
+
     biller_id: int
     name: str
     integration_type: str
     is_active: bool
     services: list[ServiceOut]
+
+
+class PromotionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    promotion_id: int
+    biller_id: int
+    start_at: datetime
+    end_at: datetime
+    is_active: bool
+    created_at: datetime
+
+
+class BillInquiryRequest(BaseModel):
+    customer_fields: dict[str, Any] = Field(default_factory=dict)
+
+
+class BillInquiryResponse(BaseModel):
+    service_id: int
+    biller: str
+    service_name: str
+    status: str
+    bill_amount: Decimal
+    fee: Decimal
+    total_amount: Decimal
+    biller_reference: str | None = None
+    message: str | None = None

@@ -16,7 +16,10 @@ class AquaCoAdapter(HttpBillerAdapter):
 
     OVERPAYMENT_CODES = {"OVER_BILL_AMOUNT", "AMOUNT_EXCEEDS_BILL", "AQC-OVER-01"}
     KNOWN_FAILURE_CODES = OVERPAYMENT_CODES | {
-        "NOT_FOUND", "INVALID_ACCOUNT", "DECLINED", "BILLER_DECLINED"
+        "NOT_FOUND",
+        "INVALID_ACCOUNT",
+        "DECLINED",
+        "BILLER_DECLINED",
     }
 
     def __init__(
