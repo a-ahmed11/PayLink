@@ -30,3 +30,16 @@ A PayLink payment missing from a settlement file is only flagged; absence by its
 - `GET /reconciliation/reports/{report_id}` retrieves the persisted report and discrepancy records.
 
 The current endpoint is a demo backend endpoint; authorization for support-only reconciliation actions must be added with the team's authentication/authorization module.
+
+## Events published after persistence
+
+After a report has been committed, the Reconciliation API publishes
+`reconciliation.report.created`. When the report contains one or more discrepancies, it
+also publishes `reconciliation.mismatch.detected` with the discrepancy details. Both
+messages include a stable report-based `event_id`, `event_type`, `occurred_at`, report ID,
+biller and settlement totals.
+
+The report is persisted before publishing. Event subscribers must treat delivery as
+at-least-once and use the stable event ID for deduplication. Reconciliation does not change
+Payment state or wallet ledger entries; resolution candidates remain owned by Payment
+Processing.

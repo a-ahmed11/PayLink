@@ -1,39 +1,43 @@
 # ADR-003: Event-Driven Communication for Notifications and Reconciliation
 
-- **Status:** Proposed – joint review by Ahmed (DevOps) and Mohamed (Integrations/Notifications/Reconciliation)
-- **Date:** 2026-12-14
-- **Decision owners:** Ahmed + Mohamed
+- **Status:** Accepted as the Phase 2 target architecture; broker deployment wiring is assigned to Ahmed.
+- **Date:** 2026-12-18
+- **Decision owners:** Ahmed (DevOps/deployment) and Mohamed (Biller Integration/Notifications/Reconciliation).
+- **Decision:** Use **RabbitMQ for production inter-module event delivery**. Keep the existing in-process `AsyncEventBus` as the local-development and automated-test adapter only.
+
+> This records the implementation target for the team handoff. It does not claim Ahmed has already deployed or configured RabbitMQ; the Compose service, credentials, monitoring and broker adapter remain deployment work owned by Ahmed.
 
 ## Context
 
-Payment outcomes and biller callbacks produce events that Notifications and Reconciliation need to consume. The payment operation must remain successful even if an SMS or email provider is unavailable. Callback and settlement events may be delivered more than once, so consumers must be idempotent. Phase 2 requires Notifications and Reconciliation to evolve through a message broker or an equivalent service split.
+Payment outcomes, biller callbacks and settlement reports produce events consumed by Notifications and Reconciliation. Payment Processing must not wait for SMS/Email provider availability. Callback and settlement events can be delivered more than once, so consumers must be idempotent. The event transport must support independent consumers and must not move payment-state or wallet-ledger ownership into Biller Integration or Reconciliation.
 
 ## Options considered
 
-### Option A – Direct synchronous service calls
+### Option A – In-process `AsyncEventBus`
 
-Payment Processing calls Notification Service and Reconciliation code directly.
+- **Advantages:** Minimal infrastructure; fast deterministic tests; simple local debugging; no broker dependency for unit tests.
+- **Trade-offs:** Events are not durable across process restarts; publishers and consumers still share one process; no independent scaling; not appropriate as the production inter-service transport.
 
-- **Advantages:** Simple to implement; fewer runtime components; easy local debugging.
-- **Trade-offs:** Tight coupling; provider outages can increase payment latency; changes to notification behavior affect payment orchestration; limited independent scaling.
+### Option B – Redis Pub/Sub or Redis Streams
 
-### Option B – Event-driven communication through a message broker
+- **Advantages:** Lightweight deployment, low-latency delivery and a familiar operational footprint. Redis Streams can add persistence and consumer groups.
+- **Trade-offs:** Plain Pub/Sub does not retain messages for disconnected consumers. Streams introduce additional retention, consumer-group, pending-entry and recovery decisions. The team would still need to define dead-letter and retry conventions.
 
-Payment Processing publishes payment outcome events; callback and settlement ingestion publish their own events; independent consumers handle notifications and reconciliation.
+### Option C – RabbitMQ (selected)
 
-- **Advantages:** Loose coupling; independent consumers; durable buffering/retries when supported by the broker; easier extension to new notification channels and billers.
-- **Trade-offs:** More deployment/configuration complexity; eventual consistency; duplicate delivery and ordering need explicit handling; broker monitoring and dead-letter policies are required.
+- **Advantages:** Durable queues, publisher confirms, consumer acknowledgements, routing through exchanges, and dead-letter/retry queue patterns are directly suited to independent notification and reconciliation consumers. A failed consumer can be restarted without requiring the publisher to synchronously call it.
+- **Trade-offs:** Adds a broker container/service, credentials, health checks, monitoring, queue/exchange declarations and operational ownership. Delivery is normally at-least-once, so consumers must tolerate duplicates; ordering is not globally guaranteed across competing consumers.
 
-### Option C – In-process Observer/Event Bus as a transitional equivalent
+### Option D – Direct synchronous service calls
 
-The application publishes named events to local subscribers. The current `AsyncEventBus` is an implementation of this option for tests and local development.
+- **Advantages:** Simplest initial control flow and easiest local tracing.
+- **Trade-offs:** Tight coupling; external provider failures can increase payment latency; payment orchestration becomes responsible for downstream availability; independent scaling and retries become harder.
 
-- **Advantages:** Small dependency footprint; simple deterministic tests; supports separation of publisher and consumer logic.
-- **Trade-offs:** Not durable across process restarts; not independently scalable; not sufficient by itself as the final broker-backed Phase 2 deployment unless the team documents an equivalent service split.
+## Decision and rationale
 
-## Proposed decision
+Use RabbitMQ for the production event transport. Define durable queues and explicit routing keys for the event types below. Consumers acknowledge a message only after their own work is safely persisted. Transient failures use bounded retry queues; messages that exceed the retry policy go to a dead-letter queue for inspection rather than being silently discarded.
 
-Use the in-process Observer bus for local development and unit/integration testing, while keeping event contracts independent of the bus implementation. For final Phase 2 deployment, prefer a broker (for example RabbitMQ) selected with the DevOps owner. If the team chooses an equivalent service split instead, document its durability, retry, and failure semantics.
+Keep event schemas independent of RabbitMQ so the existing `AsyncEventBus` can implement the same publisher/subscriber contract in unit tests and host-run development. This avoids requiring a broker just to run deterministic tests while keeping production transport replaceable.
 
 ## Event contracts
 
@@ -44,19 +48,19 @@ Use the in-process Observer bus for local development and unit/integration testi
 - `reconciliation.report.created`
 - `reconciliation.mismatch.detected`
 
-All events should carry a stable event ID, event type, occurred-at timestamp, and canonical PayLink payment reference where applicable. The current callback record uses a unique `(biller_name, callback_id)` key; notification consumers should also deduplicate using event/notification IDs.
+Each event envelope must contain a stable `event_id`, `event_type`, UTC `occurred_at`, and the canonical payment reference or report ID where applicable. TopUpNet event IDs are derived from the persisted callback ID. Reconciliation event IDs are derived from the committed report ID. Notification consumers deduplicate by the source event ID and channel. The callback receipt uses a unique `(biller_name, callback_id)` key.
 
 ## Data ownership
 
 - Payment Processing owns payment state transitions and requests wallet hold finalization/release.
 - Biller Integration owns provider protocol translation and callback receipt/deduplication.
-- Notifications owns notification records, providers, and delivery retry state.
-- Reconciliation owns settlement file parsing, matching, report/discrepancy records, and resolution candidates. Payment Processing applies any payment/wallet resolution.
+- Notifications owns notification records, providers and delivery retry state.
+- Reconciliation owns settlement parsing, matching, report/discrepancy records and resolution candidates. Payment Processing applies any approved payment/wallet resolution.
 
-## Consequences and follow-up
+## Consequences and implementation tasks
 
-1. Ahmed must select/configure the final broker or document the chosen equivalent split.
-2. Payment Processing must publish the named payment outcome events and consume `topupnet.callback.received`.
-3. Reconciliation must publish report/mismatch events once the reporting flow is integrated.
-4. Consumers must be idempotent; provider failures must not undo payment outcomes.
-5. Broker retry/backoff, dead-letter, message retention, and local Docker Compose wiring remain to be completed with Ahmed.
+1. Ahmed adds RabbitMQ to Compose/deployment, configures health checks and broker credentials, and defines durable exchanges/queues, bounded retry and dead-letter handling.
+2. Payment Processing publishes the payment outcome events and consumes `topupnet.callback.received` through the same event contract.
+3. Reconciliation publishes report/mismatch events only after the report transaction commits.
+4. All consumers remain idempotent because RabbitMQ redelivery is expected; notification records use a stable event/channel key.
+5. The present repository still runs `AsyncEventBus` in-process. The RabbitMQ adapter and runtime wiring are not implemented by this ADR alone and must be delivered and verified by Ahmed before claiming broker deployment complete.

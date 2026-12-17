@@ -1,34 +1,28 @@
-# Mohamed's Phase 2 Work
+# Mohamed's Phase 2 Work – PayLink
 
-This folder documents the independently implemented parts of Mohamed's Phase 2 responsibilities. Provider field names and authentication details that are not specified by the assignment are identified as provisional local mock contracts.
+This page describes Mohamed's assigned modules and evidence. Mock provider payloads and
+authentication rules are marked provisional wherever the Student Brief does not give a
+complete external contract.
 
 ## Implemented modules
 
-- Biller adapters and local provider contracts: [integrations/BILLER_MOCK_CONTRACT.md](integrations/BILLER_MOCK_CONTRACT.md)
-- Notifications behavior and retry policy: [integrations/NOTIFICATIONS.md](integrations/NOTIFICATIONS.md)
-- Settlement reconciliation: [integrations/RECONCILIATION.md](integrations/RECONCILIATION.md)
-- Adapter and Factory patterns: [patterns/ADAPTER_FACTORY.md](patterns/ADAPTER_FACTORY.md)
-- Observer and Command patterns: [patterns/OBSERVER_COMMAND.md](patterns/OBSERVER_COMMAND.md)
-- Joint event-driven architecture ADR draft: [adr/ADR-003-event-driven-notifications-reconciliation.md](adr/ADR-003-event-driven-notifications-reconciliation.md)
+- [Biller integration and mock contracts](integrations/BILLER_MOCK_CONTRACT.md)
+- [ElectroCo API v2 change manifest](integrations/ELECTROCO_V2_CHANGE_MANIFEST.md)
+- [Notifications and retry policy](integrations/NOTIFICATIONS.md)
+- [Reconciliation reports and events](integrations/RECONCILIATION.md)
+- [Design pattern catalogue](patterns/PATTERN_CATALOG.md)
+- [Pattern-to-folder mapping](patterns/PATTERN_FOLDER_MAPPING.md)
+- [Event-driven ADR-003 decision](adr/ADR-003-event-driven-notifications-reconciliation.md)
 
-## Evidence and status
+## Evidence
 
-- Implementation checklist and team dependencies: [MOHAMED_PHASE2_STATUS.md](MOHAMED_PHASE2_STATUS.md)
-- Files added/updated against the uploaded ZIP: [MOHAMED_CHANGED_FILES.md](MOHAMED_CHANGED_FILES.md)
-- Prompt log draft: [mohamed-phase2-prompt-log.md](mohamed-phase2-prompt-log.md)
-- TDD evidence checklist: [mohamed-tdd-evidence.md](mohamed-tdd-evidence.md)
-- Pattern-to-folder mapping: [patterns/PATTERN_FOLDER_MAPPING.md](patterns/PATTERN_FOLDER_MAPPING.md)
-- Joint event-driven architecture ADR draft: [adr/ADR-003-event-driven-notifications-reconciliation.md](adr/ADR-003-event-driven-notifications-reconciliation.md)
-
-## Evidence, tests and status
-
-- Phase 2 completion summary and team dependencies: [MOHAMED_PHASE2_COMPLETION.md](MOHAMED_PHASE2_COMPLETION.md)
-- Detailed implementation status: [MOHAMED_PHASE2_STATUS.md](MOHAMED_PHASE2_STATUS.md)
-- Hard-case test matrix: [phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md](phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md)
-- Files added/updated against the uploaded ZIP: [MOHAMED_CHANGED_FILES.md](MOHAMED_CHANGED_FILES.md)
-- Prompt log: [prompt-log.md](prompt-log.md)
-- TDD evidence template and procedure: [mohamed-tdd-evidence.md](mohamed-tdd-evidence.md)
-
+- [Phase 2 completion summary and open dependencies](MOHAMED_PHASE2_COMPLETION.md)
+- [Phase 2 final-report insert](PHASE2_FINAL_REPORT.md)
+- [Detailed implementation status](MOHAMED_PHASE2_STATUS.md)
+- [Eight hard-case test matrix](phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md)
+- [Prompt log](prompt-log.md)
+- [TDD evidence and Git commit sequence](mohamed-tdd-evidence.md)
+- [Changed-file manifest](MOHAMED_CHANGED_FILES.md)
 
 ## Local development quick start (Windows PowerShell)
 
@@ -38,17 +32,23 @@ From the repository root:
 Copy-Item .env.example .env
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 python -m pytest -q
-The coverage command reports line coverage for the whole `app` package. The current working-copy result is 85%; CI coverage enforcement/reporting still needs to be aligned by the DevOps owner.
-```markdown
-python -m pytest -q --cov=app --cov-report=term
-python -m coverage report --include="app/integrations/*,app/notifications/*,app/reconciliation/*,app/events/*"
+```
 
-Latest verification in this snapshot: 54 tests passed; 85% coverage for all `app` code; 86% combined coverage for Integrations, Notifications, Reconciliation and Events. Run the commands again after merging with teammates, because the result can change.
+Run whole-app coverage:
 
+```powershell
+python -m pytest -q --cov=app --cov-report=term-missing
+```
 
-Run each mock server in a separate terminal:
+Run coverage for Mohamed's modules:
+
+```powershell
+python -m pytest -q --cov=app.integrations --cov=app.notifications --cov=app.reconciliation --cov=app.events --cov-report=term
+```
+
+Run the three mock billers in separate terminals:
 
 ```powershell
 uvicorn app.mocks.electroco:app --host 127.0.0.1 --port 8101
@@ -62,4 +62,60 @@ Run PayLink in another terminal:
 uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000/docs` for the API. The current event bus is in-process and the final broker-backed Docker Compose setup is still an Ahmed/team integration task.
+Open `http://127.0.0.1:8000/docs` for the OpenAPI interface.
+
+## Handoff to Ahmed – mock ports and Compose environment
+
+The three local mock servers use these fixed host ports:
+
+| Mock service | Start command | Host port |
+|---|---|---:|
+| ElectroCo | `python -m uvicorn app.mocks.electroco:app --host 0.0.0.0 --port 8101` | `8101` |
+| AquaCo | `python -m uvicorn app.mocks.aquaco:app --host 0.0.0.0 --port 8102` | `8102` |
+| TopUpNet | `python -m uvicorn app.mocks.topupnet:app --host 0.0.0.0 --port 8103` | `8103` |
+
+Run the commands in three separate terminals from the repository root. The existing
+PowerShell commands above use the same ports; `python -m uvicorn` also works on
+Linux/macOS. These are local mocks, not official third-party endpoints.
+
+The following environment variables must be present in the `web` service in
+`docker-compose.yaml` (and in `.env` for host-run development):
+
+| Environment variable | Host-run value | Purpose |
+|---|---|---|
+| `ELECTROCO_BASE_URL` | `http://127.0.0.1:8101` | ElectroCo mock base URL. |
+| `AQUACO_BASE_URL` | `http://127.0.0.1:8102` | AquaCo mock base URL. |
+| `TOPUPNET_BASE_URL` | `http://127.0.0.1:8103` | TopUpNet mock base URL. |
+| `TOPUPNET_CALLBACK_SECRET` | `replace-with-local-development-secret` | Local HMAC secret shared by the TopUpNet mock and callback receiver. |
+| `ELECTROCO_V2_SIGNING_SECRET` | `replace-with-local-electroco-v2-secret` | Local signing secret for the ElectroCo v2 mock contract. |
+
+Example `.env` values for host-run mocks:
+
+```dotenv
+ELECTROCO_BASE_URL=http://127.0.0.1:8101
+AQUACO_BASE_URL=http://127.0.0.1:8102
+TOPUPNET_BASE_URL=http://127.0.0.1:8103
+TOPUPNET_CALLBACK_SECRET=replace-with-local-development-secret
+ELECTROCO_V2_SIGNING_SECRET=replace-with-local-electroco-v2-secret
+```
+
+**Important for Docker Compose:** `127.0.0.1` inside the `web` container points back to the
+`web` container, not to a sibling mock container. If Ahmed adds the mock servers as Compose
+services named `electroco-mock`, `aquaco-mock`, and `topupnet-mock`, set the three base URLs
+inside `web` to `http://electroco-mock:8101`, `http://aquaco-mock:8102`, and
+`http://topupnet-mock:8103`. The two secrets should be passed through Compose from `.env`;
+use local placeholders only and never commit real credentials. The existing Compose file
+does not yet define those mock services, so this is a handoff contract for Ahmed, not a
+claim that Compose wiring is complete.
+
+The current application uses an in-process asynchronous event bus for local execution.
+ADR-003 selects RabbitMQ as the production target; the broker adapter and Compose wiring
+remain Ahmed's deployment task. The in-process bus remains useful for deterministic tests.
+
+## Latest verification in this source snapshot (2026-12-18)
+
+- 206 automated tests passed, including a live-server 12-second mock delay against the 10-second biller timeout.
+- Whole `app` line coverage: 85%.
+- Integrations, Notifications, Reconciliation and Events combined: 86%.
+- Selected CI domain-logic coverage: 79.47% (minimum 70%).
+- `compileall` passed. Ruff and Docker Compose were not run in this environment.

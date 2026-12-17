@@ -38,3 +38,15 @@ The event publisher must not await a real provider call as part of committing th
 The first send is the initial attempt. `retry_count` starts at zero. Each call to `RetryNotificationCommand.execute()` consumes one of the three allowed retries. Successful delivery stops further attempts. A third failed retry changes the record to `Undelivered`.
 
 The brief defines the retry count but not retry intervals. The worker/scheduler that invokes the retry command must agree its schedule with the DevOps owner.
+
+## Event idempotency
+
+A payment outcome event should carry a stable `event_id`, plus `event_type` and
+`occurred_at`. For older publishers that omit `event_id`, the service derives a stable
+fallback from `event_type` and the canonical payment reference. The derived value is
+SHA-256 hashed and stored in `notifications.event_key`.
+
+A unique database index on `(event_key, channel)` prevents the same event from creating
+or sending the same channel notification more than once, including when two consumers
+race to process a duplicate delivery. Existing records keep a nullable `event_key` so the
+application can upgrade an existing SQLite database without rewriting historical rows.
