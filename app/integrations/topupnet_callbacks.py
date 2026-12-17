@@ -41,6 +41,19 @@ def verify_callback_signature(raw_body: bytes, signature: str, secret: str) -> b
     return hmac.compare_digest(expected, supplied)
 
 
+def _callback_event_payload(callback: TopUpNetCallback) -> dict[str, object]:
+    """Build a broker-safe event envelope with a deterministic callback ID."""
+    return {
+        "event_type": "topupnet.callback.received",
+        "event_id": f"topupnet:{callback.callback_id}",
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "callback_id": callback.callback_id,
+        "payment_reference": callback.payment_reference,
+        "outcome": callback.status.upper(),
+        "reason": callback.reason,
+    }
+
+
 def process_callback(
     db: Session,
     callback: TopUpNetCallback,
@@ -149,14 +162,6 @@ async def receive_topupnet_callback(
     if not result["duplicate"] and not result["ignored"]:
         await event_bus.publish(
             "topupnet.callback.received",
-            {
-                "event_type": "topupnet.callback.received",
-                "event_id": f"topupnet:{callback.callback_id}",
-                "occurred_at": datetime.now(timezone.utc).isoformat(),
-                "callback_id": callback.callback_id,
-                "payment_reference": callback.payment_reference,
-                "outcome": callback.status.upper(),
-                "reason": callback.reason,
-            },
+            _callback_event_payload(callback),
         )
     return result
