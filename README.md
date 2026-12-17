@@ -48,3 +48,13 @@ The Biller Integration, Notifications, and Reconciliation implementation notes a
 ## update 
 Mohamed's Phase 2 verification, remaining team dependencies, hard-case test matrix and pattern mapping are summarized in [docs/MOHAMED_PHASE2_COMPLETION.md](docs/MOHAMED_PHASE2_COMPLETION.md).
 
+
+
+## GitHub and TDD history
+
+The project ZIP includes its `.git` directory. It opens on branch
+`mohamed/phase2-tdd-evidence`, with the existing GitHub remote configured as `origin`
+(`https://github.com/a-ahmed11/PayLink.git`). The three TDD sequences are available in
+the local commit history; see [docs/mohamed-tdd-evidence.md](docs/mohamed-tdd-evidence.md).
+The branch has not been pushed. Review its commits before publishing with
+`git push -u origin mohamed/phase2-tdd-evidence`.

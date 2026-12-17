@@ -30,7 +30,7 @@ The final source archive is not a claim that the entire team submission is finis
 | Full automated test suite | **203 passed** |
 | Whole `app` package line coverage | **85%** |
 | Integrations + Notifications + Reconciliation + Events coverage | **86%** |
-| Selected domain-logic coverage command used by current CI | **79.47%** (minimum 70%) |
+| CI domain-logic coverage gate | Configured at 70%; the exact local command did not finish during this final verification pass, so no local percentage is claimed. |
 | Real ElectroCo timeout test (`X-Mock-Delay-Ms: 12000`, adapter timeout `10.0s`) | Passed; raised `BillerTimeoutError` at the real client timeout. |
 | `python -m compileall -q app tests` | Passed |
 | Ruff lint | Not run: `ruff` is not installed in this environment |
@@ -48,7 +48,7 @@ python -m compileall -q app tests
 
 ## Items not honestly markable as complete yet
 
-1. **Git TDD history:** three real Red/Green/Refactor sequences are now present on branch `mohamed/phase2-tdd-evidence`; commit hashes and observed Red failures are recorded in `docs/mohamed-tdd-evidence.md`. Push this local branch and request team PR review.
+1. **Git TDD history:** three real Red/Green/Refactor sequences are present on branch `mohamed/phase2-tdd-evidence`; commit hashes and observed Red failures are recorded in `docs/mohamed-tdd-evidence.md`. The branch and `.git` metadata are included in the project ZIP. The branch has not been pushed; review it and request team PR review before publishing.
 2. **Final broker and Compose wiring:** ADR-003 selects RabbitMQ as the production target and retains `AsyncEventBus` for local tests. RabbitMQ adapter/runtime wiring, durable queues, retry/dead-letter configuration and Compose mock services remain Ahmed's deployment tasks. The current Compose file does not start all three mock billers or RabbitMQ.
 3. **Official provider contracts:** ElectroCo v2 field names/signing canonicalization and TopUpNet callback authentication are provisional mock contracts until confirmed by the instructor/team. Real provider credentials are not supplied.
 4. **Real notification providers:** SMS/Push/Email integrations use deterministic local mock providers; production credentials and provider approval are not in the upload.

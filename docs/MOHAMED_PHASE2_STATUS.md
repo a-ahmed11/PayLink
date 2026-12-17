@@ -54,7 +54,7 @@ For the complete evidence, exact verification results and dependencies, see
 - `python -m pytest -q` – **203 passed**.
 - Whole `app` coverage – **85%**.
 - Integrations + Notifications + Reconciliation + Events – **86%** combined coverage.
-- Selected CI domain-logic command – **79.47%**, above the 70% minimum.
+- CI domain-logic coverage gate – configured at 70%; the exact local command did not finish during this final verification pass, so no local percentage is claimed.
 - `python -m compileall -q app tests` – passed.
 - Ruff was not run because it is not installed in this environment.
 - Docker Compose and a broker-backed deployment were not run here.

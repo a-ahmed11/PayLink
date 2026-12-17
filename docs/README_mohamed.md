@@ -117,5 +117,5 @@ remain Ahmed's deployment task. The in-process bus remains useful for determinis
 - 203 automated tests passed, including a live-server 12-second mock delay against the 10-second biller timeout.
 - Whole `app` line coverage: 85%.
 - Integrations, Notifications, Reconciliation and Events combined: 86%.
-- Selected CI domain-logic coverage: 79.47% (minimum 70%).
+- The CI workflow retains its 70% domain-logic coverage gate; the exact local command did not finish during this final verification pass, so no percentage is claimed here.
 - `compileall` passed. Ruff and Docker Compose were not run in this environment.

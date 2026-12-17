@@ -68,18 +68,29 @@ with their assigned owners:
 
 ## Export contents and TDD Git history
 
-The source archive is intentionally source-only: it omits `.git`, local SQLite databases,
-`.coverage`, test caches, bytecode caches and virtual environments. A separate Git bundle
-`PayLink_Mohamed_TDD.bundle` carries the real local branch
-`mohamed/phase2-tdd-evidence` with the three Red/Green/Refactor sequences. Import it into
-the team's repository with:
+The single project ZIP includes the source tree and the `.git` directory. It therefore
+preserves the current branch, the three Red/Green/Refactor sequences, the commit history,
+and the configured GitHub remote. No separate Git bundle is needed.
+
+- Current branch: `mohamed/phase2-tdd-evidence`.
+- Remote `origin`: `https://github.com/a-ahmed11/PayLink.git`.
+- The branch has not been pushed to GitHub.
+- Commits are authored as `OpenAI Assistant`; review author information and code before
+  publishing or merging them.
+
+Useful commands after extracting the ZIP:
 
 ```bash
-git fetch ../PayLink_Mohamed_TDD.bundle refs/heads/mohamed/phase2-tdd-evidence:refs/heads/mohamed/phase2-tdd-evidence
-git log --oneline --reverse 23b48a5..mohamed/phase2-tdd-evidence
+git status --short --branch
+git remote -v
+git log --oneline --decorate -12
 ```
 
-The commits are real local commits authored as `OpenAI Assistant` to avoid impersonating a
-team member. Review them before pushing or merging. The source archive and Git bundle are
-separate deliverables; importing the bundle adds the branch and its commit history to the
-team repository without replacing the team's current branch.
+After team review, the branch can be published with:
+
+```bash
+git push -u origin mohamed/phase2-tdd-evidence
+```
+
+The project keeps the existing tracked files and GitHub remote configuration. Generated
+coverage output and Python caches are not part of the handoff.

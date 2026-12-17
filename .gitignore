@@ -22,3 +22,7 @@ Thumbs.db
 # Local SQLite database (never commit real or test customer data)
 paylink.db
 *.sqlite3
+
+# Coverage output
+.coverage
+.coverage.*
