@@ -114,7 +114,7 @@ remain Ahmed's deployment task. The in-process bus remains useful for determinis
 
 ## Latest verification in this source snapshot (2026-12-18)
 
-- 206 automated tests passed, including a live-server 12-second mock delay against the 10-second biller timeout.
+- 203 automated tests passed, including a live-server 12-second mock delay against the 10-second biller timeout.
 - Whole `app` line coverage: 85%.
 - Integrations, Notifications, Reconciliation and Events combined: 86%.
 - Selected CI domain-logic coverage: 79.47% (minimum 70%).

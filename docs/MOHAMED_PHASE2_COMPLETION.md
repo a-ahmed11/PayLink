@@ -27,7 +27,7 @@ The final source archive is not a claim that the entire team submission is finis
 
 | Check | Result |
 |---|---:|
-| Full automated test suite | **206 passed** |
+| Full automated test suite | **203 passed** |
 | Whole `app` package line coverage | **85%** |
 | Integrations + Notifications + Reconciliation + Events coverage | **86%** |
 | Selected domain-logic coverage command used by current CI | **79.47%** (minimum 70%) |

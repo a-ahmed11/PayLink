@@ -51,7 +51,7 @@ For the complete evidence, exact verification results and dependencies, see
 
 ## Verification
 
-- `python -m pytest -q` – **206 passed**.
+- `python -m pytest -q` – **203 passed**.
 - Whole `app` coverage – **85%**.
 - Integrations + Notifications + Reconciliation + Events – **86%** combined coverage.
 - Selected CI domain-logic command – **79.47%**, above the 70% minimum.

@@ -38,7 +38,7 @@ Test: `tests/integration/test_callbacks_and_reconciliation_routes.py::test_recon
 
 ## Additional real timeout test
 
-`tests/unit/integrations/test_electroco_real_timeout.py::test_electroco_12_second_mock_delay_exceeds_real_10_second_timeout` starts a live Uvicorn ElectroCo mock server, sends `X-Mock-Delay-Ms: 12000` over TCP, uses the adapter's real default `10.0` second timeout, and asserts `BillerTimeoutError`. It passed locally in approximately 13.89 seconds including server startup. Commit: `5fd22ed`.
+`tests/unit/integrations/test_electroco_real_timeout.py::test_electroco_12_second_mock_delay_exceeds_real_10_second_timeout` starts a live Uvicorn ElectroCo mock server, sends `X-Mock-Delay-Ms: 12000` over TCP, uses the adapter's real default `10.0` second timeout, and asserts `BillerTimeoutError`. It passed locally in approximately 14.08 seconds for the test process including mock startup. Commit: `5fd22ed`.
 
 ## Verification commands
 

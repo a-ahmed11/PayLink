@@ -1,11 +1,11 @@
 # ADR-003: Event-Driven Communication for Notifications and Reconciliation
 
-- **Status:** Accepted as the Phase 2 target architecture; broker deployment wiring is assigned to Ahmed.
+- **Status:** RabbitMQ selected as the Phase 2 production target; Ahmed's deployment handoff and team integration review remain pending.
 - **Date:** 2026-12-18
 - **Decision owners:** Ahmed (DevOps/deployment) and Mohamed (Biller Integration/Notifications/Reconciliation).
 - **Decision:** Use **RabbitMQ for production inter-module event delivery**. Keep the existing in-process `AsyncEventBus` as the local-development and automated-test adapter only.
 
-> This records the implementation target for the team handoff. It does not claim Ahmed has already deployed or configured RabbitMQ; the Compose service, credentials, monitoring and broker adapter remain deployment work owned by Ahmed.
+> This records the selected implementation target for the team handoff. It does not claim Ahmed has already approved, deployed or configured RabbitMQ; confirm the choice during the team integration review. The Compose service, credentials, monitoring and broker adapter remain deployment work owned by Ahmed.
 
 ## Context
 
