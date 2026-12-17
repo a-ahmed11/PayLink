@@ -15,6 +15,22 @@ router = APIRouter(tags=["Reconciliation"])
 reconciliation_service = ReconciliationService()
 
 
+def _report_event_envelope(report, report_id: int) -> dict[str, object]:
+    """Build the stable common event metadata for a committed report."""
+    return {
+        "event_type": "reconciliation.report.created",
+        "event_id": f"reconciliation-report:{report_id}",
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "report_id": report_id,
+        "biller_name": report.biller_name,
+        "settlement_date": report.settlement_date.isoformat(),
+        "total_entries": report.total_entries,
+        "matched_count": report.matched_count,
+        "mismatch_count": report.mismatch_count,
+        "unmatched_count": report.unmatched_count,
+    }
+
+
 @router.post("/{biller_name}")
 async def reconcile_settlement_file(
     biller_name: str,
@@ -53,18 +69,7 @@ async def reconcile_settlement_file(
     payload = report.as_dict()
     payload["report_id"] = report_id
 
-    event_envelope = {
-        "event_type": "reconciliation.report.created",
-        "event_id": f"reconciliation-report:{report_id}",
-        "occurred_at": datetime.now(timezone.utc).isoformat(),
-        "report_id": report_id,
-        "biller_name": report.biller_name,
-        "settlement_date": report.settlement_date.isoformat(),
-        "total_entries": report.total_entries,
-        "matched_count": report.matched_count,
-        "mismatch_count": report.mismatch_count,
-        "unmatched_count": report.unmatched_count,
-    }
+    event_envelope = _report_event_envelope(report, report_id)
     await event_bus.publish("reconciliation.report.created", event_envelope)
 
     if report.discrepancies:
