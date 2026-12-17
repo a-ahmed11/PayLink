@@ -12,6 +12,7 @@ from app.models.integration import BillerCallbackRecord
 from app.models.notifications import NotificationRecord
 from app.models.payment import Payment
 from app.models.payment_history import PaymentStatusHistory
+from app.models.payment_retry import PaymentRetryAttempt
 from app.models.reconciliation import (
     ReconciliationDiscrepancyRecord,
     ReconciliationReportRecord,
@@ -27,6 +28,7 @@ __all__ = [
     "LedgerEntry",
     "NotificationRecord",
     "Payment",
+    "PaymentRetryAttempt",
     "PaymentStatusHistory",
     "ReconciliationDiscrepancyRecord",
     "ReconciliationReportRecord",

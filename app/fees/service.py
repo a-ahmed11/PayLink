@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from datetime import datetime
 from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
@@ -14,6 +15,77 @@ class ServiceType(str, Enum):
     water = "water"
     mobile = "mobile"
     internet = "internet"
+
+
+# Strategy Pattern
+
+
+class FeeStrategy(ABC):
+    """Common interface for all fee calculation strategies."""
+
+    @abstractmethod
+    def calculate(self, amount: Decimal) -> Decimal:
+        pass
+
+
+class FixedFeeStrategy(FeeStrategy):
+    """Calculate a fixed fee regardless of the payment amount."""
+
+    def __init__(self, fee: Decimal):
+        self.fee = fee
+
+    def calculate(self, amount: Decimal) -> Decimal:
+        return self.fee
+
+
+class PercentageFeeStrategy(FeeStrategy):
+    """Calculate a percentage-based fee with a minimum fee."""
+
+    def __init__(self, percentage: Decimal, minimum_fee: Decimal):
+        self.percentage = percentage
+        self.minimum_fee = minimum_fee
+
+    def calculate(self, amount: Decimal) -> Decimal:
+        return max(
+            amount * self.percentage / Decimal("100"),
+            self.minimum_fee,
+        )
+
+
+class TieredFeeStrategy(FeeStrategy):
+    """Choose a fee based on the payment amount."""
+
+    def __init__(
+        self,
+        threshold: Decimal,
+        lower_fee: Decimal,
+        upper_fee: Decimal,
+    ):
+        self.threshold = threshold
+        self.lower_fee = lower_fee
+        self.upper_fee = upper_fee
+
+    def calculate(self, amount: Decimal) -> Decimal:
+        if amount <= self.threshold:
+            return self.lower_fee
+
+        return self.upper_fee
+
+
+# Each service type selects its own strategy.
+FEE_STRATEGIES: dict[ServiceType, FeeStrategy] = {
+    ServiceType.electricity: FixedFeeStrategy(Decimal("2.50")),
+    ServiceType.water: FixedFeeStrategy(Decimal("2.50")),
+    ServiceType.mobile: PercentageFeeStrategy(
+        percentage=Decimal("1.5"),
+        minimum_fee=Decimal("1.00"),
+    ),
+    ServiceType.internet: TieredFeeStrategy(
+        threshold=Decimal("200"),
+        lower_fee=Decimal("2.00"),
+        upper_fee=Decimal("4.00"),
+    ),
+}
 
 
 def _to_system_datetime(value: datetime) -> datetime:
@@ -81,7 +153,7 @@ def calculate_fee(
     biller_id: int | None = None,
     now: datetime | None = None,
 ) -> Decimal:
-    """Calculate the service fee, applying an active promotion if available."""
+    """Calculate the service fee using the selected Fee Strategy."""
     amount = Decimal(str(amount))
 
     if not amount.is_finite() or amount < 0:
@@ -89,20 +161,13 @@ def calculate_fee(
 
     normalized_type = service_type.strip().lower()
 
-    if normalized_type in ("electricity", "water"):
-        fee = Decimal("2.50")
+    try:
+        service = ServiceType(normalized_type)
+    except ValueError as exc:
+        raise ValueError("Unsupported service type") from exc
 
-    elif normalized_type == "mobile":
-        fee = max(
-            amount * Decimal("0.015"),
-            Decimal("1.00"),
-        )
-
-    elif normalized_type == "internet":
-        fee = Decimal("2.00") if amount <= Decimal("200") else Decimal("4.00")
-
-    else:
-        raise ValueError("Unsupported service type")
+    strategy = FEE_STRATEGIES[service]
+    fee = strategy.calculate(amount)
 
     # An active promotion makes the service fee zero.
     if db is not None and biller_id is not None:

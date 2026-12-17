@@ -1,12 +1,16 @@
 import hashlib
 import json
+import logging
 from decimal import Decimal
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.events.bus import event_bus
 from app.integrations.base_adapter import BillerIntegrationError
 from app.integrations.container import get_biller_factory
+from app.models.accounts import User
 from app.models.payment import Payment
 from app.models.payment_history import PaymentStatusHistory
 from app.payments.commission import (
@@ -22,9 +26,49 @@ from app.payments.status import PaymentStatus, can_transition
 from app.payments.validation import validate_customer_fields
 from app.wallet.service import capture_funds, hold_funds, release_funds
 
+logger = logging.getLogger(__name__)
+
+
+async def publish_payment_event(
+    db: Session,
+    payment: Payment,
+    event_name: str,
+    reason: str,
+):
+    user = db.get(User, payment.user_id)
+
+    if user is None:
+        logger.error(
+            "Cannot publish %s: user not found for payment %s",
+            event_name,
+            payment.payment_id,
+        )
+        return
+
+    payload = {
+        "event_type": event_name,
+        "payment_reference": str(payment.payment_id),
+        "phone_number": user.phone,
+        "amount": str(payment.amount),
+        "reason": reason,
+        "email": user.email,
+    }
+
+    try:
+        await event_bus.publish(event_name, payload)
+    except Exception:
+        logger.exception(
+            "Failed to publish %s for payment %s",
+            event_name,
+            payment.payment_id,
+        )
+
 
 def transition_payment(
-    db: Session, payment: Payment, new_status: PaymentStatus, reason: str
+    db: Session,
+    payment: Payment,
+    new_status: PaymentStatus,
+    reason: str,
 ):
     if not reason or not reason.strip():
         raise ValueError("Reason is required")
@@ -101,7 +145,6 @@ async def process_payment(
     request_hash = hashlib.sha256(request_string.encode()).hexdigest()
 
     # 5. Check idempotency before fraud checks.
-    # A retry with the same key is not a new payment attempt.
     existing_payment = (
         db.query(Payment)
         .filter(
@@ -115,14 +158,12 @@ async def process_payment(
         if existing_payment.request_hash != request_hash:
             raise ValueError("Idempotency key was already used with different data")
 
-        # Retry commission credit if the payment was already completed.
         if existing_payment.status == PaymentStatus.COMPLETED.value:
             credit_agent_commission(db, existing_payment)
 
         return existing_payment
 
-    # 6. Apply fraud checks before creating the payment
-    # or holding any funds.
+    # 6. Apply fraud checks
     check_fraud_rules(
         db=db,
         user_id=user_id,
@@ -158,6 +199,32 @@ async def process_payment(
         db.commit()
         db.refresh(payment)
 
+    except IntegrityError as err:
+        db.rollback()
+
+        # Another concurrent request may have created this payment.
+        existing_payment = (
+            db.query(Payment)
+            .filter(
+                Payment.user_id == user_id,
+                Payment.idempotency_key == idempotency_key,
+            )
+            .first()
+        )
+
+        if existing_payment is None:
+            raise
+
+        if existing_payment.request_hash != request_hash:
+            raise ValueError(
+                "Idempotency key was already used with different data"
+            ) from err
+
+        if existing_payment.status == PaymentStatus.COMPLETED.value:
+            credit_agent_commission(db, existing_payment)
+
+        return existing_payment
+
     except Exception:
         db.rollback()
         raise
@@ -182,7 +249,7 @@ async def process_payment(
         )
         return payment
 
-    # 9. Update status to FundsHeld
+    # 9. FundsHeld
     transition_payment(
         db,
         payment,
@@ -190,7 +257,7 @@ async def process_payment(
         "Funds successfully held in wallet",
     )
 
-    # 10. Update status to SentToBiller
+    # 10. SentToBiller
     transition_payment(
         db,
         payment,
@@ -198,7 +265,7 @@ async def process_payment(
         "Payment request is being sent to biller",
     )
 
-    # 11. Build biller request and call adapter
+    # 11. Call biller adapter
     try:
         biller_request = build_biller_request(
             db=db,
@@ -214,21 +281,28 @@ async def process_payment(
         result = await adapter.pay(adapter_request)
 
     except BillerIntegrationError as exc:
-        # A communication/integration error may mean
-        # the biller processed the payment but we did not receive its result.
+        reason = f"Biller integration error: {exc}"
+
         transition_payment(
             db,
             payment,
             PaymentStatus.UNKNOWN,
-            f"Biller integration error: {exc}",
+            reason,
         )
+
+        await publish_payment_event(
+            db,
+            payment,
+            "payment.unknown",
+            reason,
+        )
+
         return payment
 
     # 12. Handle biller response
     biller_status = str(result.get("status", "UNKNOWN")).strip().upper()
 
     if biller_status == "SUCCESS":
-        # Capture the held amount
         capture_funds(
             db=db,
             wallet_id=wallet_id,
@@ -236,26 +310,37 @@ async def process_payment(
             reference=payment_reference,
         )
 
+        success_reason = "Biller confirmed successful payment"
+
         transition_payment(
             db,
             payment,
             PaymentStatus.COMPLETED,
-            "Biller confirmed successful payment",
+            success_reason,
         )
 
-        # Credit agent commission after successful completion.
         credit_agent_commission(db, payment)
 
+        await publish_payment_event(
+            db,
+            payment,
+            "payment.completed",
+            success_reason,
+        )
+
     elif biller_status == "FAILED":
-        # Mark payment as failed first
+        failure_reason = result.get(
+            "message",
+            "Biller confirmed payment failure",
+        )
+
         transition_payment(
             db,
             payment,
             PaymentStatus.FAILED,
-            result.get("message", "Biller confirmed payment failure"),
+            failure_reason,
         )
 
-        # Release held amount
         release_funds(
             db=db,
             wallet_id=wallet_id,
@@ -263,22 +348,37 @@ async def process_payment(
             reference=payment_reference,
         )
 
-        # Mark payment as refunded after successful release
+        refund_reason = "Held funds successfully released to wallet"
+
         transition_payment(
             db,
             payment,
             PaymentStatus.REFUNDED,
-            "Held funds successfully released to wallet",
+            refund_reason,
+        )
+
+        await publish_payment_event(
+            db,
+            payment,
+            "payment.failed",
+            failure_reason,
         )
 
     else:
-        # PENDING / UNKNOWN / unrecognized response
-        # Keep funds held until status is confirmed.
+        unknown_reason = f"Biller returned uncertain status: {biller_status}"
+
         transition_payment(
             db,
             payment,
             PaymentStatus.UNKNOWN,
-            f"Biller returned uncertain status: {biller_status}",
+            unknown_reason,
+        )
+
+        await publish_payment_event(
+            db,
+            payment,
+            "payment.unknown",
+            unknown_reason,
         )
 
     return payment

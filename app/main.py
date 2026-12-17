@@ -1,4 +1,5 @@
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from dotenv import load_dotenv
 from fastapi import FastAPI
@@ -12,6 +13,8 @@ from app.database import Base, engine
 from app.fees.routes import router as fees_router
 from app.integrations.topupnet_callbacks import router as callbacks_router
 from app.notifications import bootstrap as _notification_bootstrap  # noqa: F401
+from app.payments import bootstrap as _payment_bootstrap  # noqa: F401
+from app.payments.retry_worker import unknown_payment_retry_loop
 from app.payments.routes import router as payments_router
 from app.reconciliation.routes import router as reconciliation_router
 from app.wallet.routes import router as wallet_router
@@ -21,7 +24,7 @@ load_dotenv()
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    # Create missing tables.
+    # Create missing tables, including payment_retry_attempts.
     Base.metadata.create_all(bind=engine)
 
     # Upgrade existing payments table.
@@ -56,7 +59,6 @@ async def lifespan(_app: FastAPI):
                 text("ALTER TABLE payments ADD COLUMN updated_at DATETIME")
             )
 
-        # Give old payments unique legacy keys.
         connection.execute(
             text(
                 """
@@ -67,7 +69,6 @@ async def lifespan(_app: FastAPI):
             )
         )
 
-        # Preserve the original creation time for old payments.
         connection.execute(
             text(
                 """
@@ -78,7 +79,6 @@ async def lifespan(_app: FastAPI):
             )
         )
 
-        # Prevent duplicate idempotency keys for the same customer.
         connection.execute(
             text(
                 """
@@ -124,7 +124,14 @@ async def lifespan(_app: FastAPI):
                 )
             )
 
-    yield
+    retry_task = asyncio.create_task(unknown_payment_retry_loop())
+
+    try:
+        yield
+    finally:
+        retry_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await retry_task
 
 
 app = FastAPI(
