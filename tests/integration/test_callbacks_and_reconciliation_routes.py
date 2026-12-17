@@ -252,3 +252,51 @@ def test_simultaneous_duplicate_callbacks_are_persisted_once(tmp_path):
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
         
+
+
+def test_reconciliation_publishes_persisted_report_and_mismatch_events(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.models.reconciliation import ReconciliationReportRecord
+    import app.reconciliation.routes as reconciliation_module
+
+    test_app, factory = make_test_app()
+    seed_payment(factory, payment_id_status="Failed")
+    published_events = []
+
+    async def capture_publish(event_name, payload):
+        # A separate DB session proves the report is committed before publication.
+        verifier = factory()
+        try:
+            assert verifier.get(
+                ReconciliationReportRecord, payload["report_id"]
+            ) is not None
+        finally:
+            verifier.close()
+        published_events.append((event_name, dict(payload)))
+        return 1
+
+    monkeypatch.setattr(
+        reconciliation_module,
+        "event_bus",
+        SimpleNamespace(publish=capture_publish),
+        raising=False,
+    )
+
+    with TestClient(test_app) as client:
+        response = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content="payment_reference,amount,status\n1,350.00,success\n",
+            headers={"Content-Type": "text/csv"},
+        )
+
+    assert response.status_code == 200, response.text
+    assert [name for name, _ in published_events] == [
+        "reconciliation.report.created",
+        "reconciliation.mismatch.detected",
+    ]
+    report_id = response.json()["report_id"]
+    assert published_events[0][1]["event_id"] == f"reconciliation-report:{report_id}"
+    assert published_events[1][1]["event_id"] == f"reconciliation-mismatch:{report_id}"
+    assert published_events[1][1]["discrepancies"][0]["discrepancy_type"] == "STATUS_MISMATCH"
+    test_app.state.test_engine.dispose()
