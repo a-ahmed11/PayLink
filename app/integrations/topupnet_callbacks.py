@@ -151,6 +151,8 @@ async def receive_topupnet_callback(
             "topupnet.callback.received",
             {
                 "event_type": "topupnet.callback.received",
+                "event_id": f"topupnet:{callback.callback_id}",
+                "occurred_at": datetime.now(timezone.utc).isoformat(),
                 "callback_id": callback.callback_id,
                 "payment_reference": callback.payment_reference,
                 "outcome": callback.status.upper(),
