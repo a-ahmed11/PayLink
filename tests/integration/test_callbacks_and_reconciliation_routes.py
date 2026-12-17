@@ -199,6 +199,9 @@ def test_duplicate_topupnet_callback_publishes_payment_event_only_once(monkeypat
     assert second.json()["duplicate"] is True
     assert len(published_events) == 1
     assert published_events[0][0] == "topupnet.callback.received"
+    # Event identity must remain stable so a broker redelivery can be deduplicated.
+    assert published_events[0][1]["event_id"] == "topupnet:CB-DEDUP-ONCE"
+    assert published_events[0][1]["occurred_at"].endswith("+00:00")
     test_app.state.test_engine.dispose()
 
 
