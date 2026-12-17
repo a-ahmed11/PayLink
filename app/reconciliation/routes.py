@@ -1,11 +1,12 @@
 """HTTP endpoint for uploading and running a biller settlement CSV."""
 
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.events.bus import event_bus
 from app.models.catalog import Biller, BillerService
 from app.models.payment import Payment
 from app.reconciliation.service import ReconciliationService, SettlementFileError
@@ -51,6 +52,31 @@ async def reconcile_settlement_file(
     report_id = reconciliation_service.persist_report(db, report)
     payload = report.as_dict()
     payload["report_id"] = report_id
+
+    event_envelope = {
+        "event_type": "reconciliation.report.created",
+        "event_id": f"reconciliation-report:{report_id}",
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "report_id": report_id,
+        "biller_name": report.biller_name,
+        "settlement_date": report.settlement_date.isoformat(),
+        "total_entries": report.total_entries,
+        "matched_count": report.matched_count,
+        "mismatch_count": report.mismatch_count,
+        "unmatched_count": report.unmatched_count,
+    }
+    await event_bus.publish("reconciliation.report.created", event_envelope)
+
+    if report.discrepancies:
+        await event_bus.publish(
+            "reconciliation.mismatch.detected",
+            {
+                **event_envelope,
+                "event_type": "reconciliation.mismatch.detected",
+                "event_id": f"reconciliation-mismatch:{report_id}",
+                "discrepancies": [item.as_dict() for item in report.discrepancies],
+            },
+        )
     return payload
 
 
