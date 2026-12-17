@@ -117,6 +117,16 @@ class NotificationService:
         self.db.commit()
         return False
 
+    @staticmethod
+    def _event_key(
+        event_type: str, payment_reference: str, payload: Mapping[str, Any]
+    ) -> str:
+        """Return a stable storage key for one source event."""
+        source_event_id = str(payload.get("event_id") or "").strip()
+        if not source_event_id:
+            source_event_id = f"{event_type}:{payment_reference}"
+        return hashlib.sha256(source_event_id.encode("utf-8")).hexdigest()
+
     async def notify_payment_outcome(
         self,
         event_type: str,
@@ -137,10 +147,7 @@ class NotificationService:
         if recipients["email"]:
             channels.append("email")
 
-        source_event_id = str(payload.get("event_id") or "").strip()
-        if not source_event_id:
-            source_event_id = f"{event_type}:{payment_reference}"
-        event_key = hashlib.sha256(source_event_id.encode("utf-8")).hexdigest()
+        event_key = self._event_key(event_type, payment_reference, payload)
 
         records: list[NotificationRecord] = []
         for channel in channels:
