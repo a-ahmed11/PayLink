@@ -70,7 +70,7 @@ with their assigned owners:
 
 The single project ZIP includes the source tree and the `.git` directory. It therefore
 preserves the current branch, the three Red/Green/Refactor sequences, the commit history,
-and the configured GitHub remote. No separate Git bundle is needed.
+and the configured GitHub remote. The Git history is part of the project repository itself.
 
 - Current branch: `mohamed/phase2-tdd-evidence`.
 - Remote `origin`: `https://github.com/a-ahmed11/PayLink.git`.

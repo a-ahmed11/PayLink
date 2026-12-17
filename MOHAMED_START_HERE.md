@@ -3,7 +3,7 @@
 This project folder contains the PayLink source code, Mohamed's Phase 2 changes,
 tests, documentation, and the Git repository metadata. The `.git` directory is included
 in the project ZIP, so the TDD branch and its commit history are already inside the ZIP.
-There is no separate Git bundle to import.
+No additional Git history file is required.
 
 ## Open and run the project
 
