@@ -1,9 +1,11 @@
 """Notification delivery, persistence, and retry policy."""
 
+import hashlib
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.notifications import NotificationRecord
@@ -44,12 +46,26 @@ class NotificationService:
         recipient: str,
         channel: str,
         message: str,
-    ) -> NotificationRecord:
+        event_key: str,
+    ) -> tuple[NotificationRecord, bool]:
         normalized_channel = channel.casefold()
         if normalized_channel not in SUPPORTED_CHANNELS:
             raise ValueError(f"Unsupported notification channel: {channel}")
+
+        existing = (
+            self.db.query(NotificationRecord)
+            .filter(
+                NotificationRecord.event_key == event_key,
+                NotificationRecord.channel == normalized_channel,
+            )
+            .first()
+        )
+        if existing is not None:
+            return existing, False
+
         record = NotificationRecord(
             payment_reference=payment_reference,
+            event_key=event_key,
             recipient=recipient,
             channel=normalized_channel,
             message=message,
@@ -58,9 +74,24 @@ class NotificationService:
             max_retries=self.max_retries,
         )
         self.db.add(record)
-        self.db.commit()
-        self.db.refresh(record)
-        return record
+        try:
+            self.db.commit()
+            self.db.refresh(record)
+            return record, True
+        except IntegrityError:
+            # The unique key closes the race between concurrent event consumers.
+            self.db.rollback()
+            existing = (
+                self.db.query(NotificationRecord)
+                .filter(
+                    NotificationRecord.event_key == event_key,
+                    NotificationRecord.channel == normalized_channel,
+                )
+                .first()
+            )
+            if existing is None:
+                raise
+            return existing, False
 
     async def _deliver(self, record: NotificationRecord) -> bool:
         provider = self.providers.get(record.channel)
@@ -106,18 +137,25 @@ class NotificationService:
         if recipients["email"]:
             channels.append("email")
 
+        source_event_id = str(payload.get("event_id") or "").strip()
+        if not source_event_id:
+            source_event_id = f"{event_type}:{payment_reference}"
+        event_key = hashlib.sha256(source_event_id.encode("utf-8")).hexdigest()
+
         records: list[NotificationRecord] = []
         for channel in channels:
             recipient = recipients[channel]
             if not recipient:
                 continue
-            record = self._create_record(
+            record, created = self._create_record(
                 payment_reference=payment_reference,
                 recipient=str(recipient),
                 channel=channel,
                 message=render_payment_message(event_type, payload, channel),
+                event_key=event_key,
             )
-            await self._deliver(record)
+            if created:
+                await self._deliver(record)
             records.append(record)
         return records
 
