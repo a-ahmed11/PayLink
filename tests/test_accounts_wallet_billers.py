@@ -1,4 +1,6 @@
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -7,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models  # noqa: F401
+from app.billers.authorization import require_admin
 from app.database import Base, get_db
 from app.main import app
 from app.models.accounts import LedgerEntry, User, Wallet
@@ -27,6 +30,7 @@ def override_get_db():
 
 
 app.dependency_overrides[get_db] = override_get_db
+app.dependency_overrides[require_admin] = lambda: type("Admin", (), {"role": "Admin"})()
 
 
 def setup_function():
@@ -383,12 +387,9 @@ def test_capture_or_release_cannot_be_applied_twice_for_same_payment():
 
         capture_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
 
-        try:
-            capture_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
-            raise AssertionError("Expected completed payment error")
-
-        except HTTPException as exc:
-            assert exc.status_code == 409
+        repeated = capture_funds(db, wallet_id, Decimal("100.00"), "PAY-105")
+        assert repeated["available"] == Decimal("900.00")
+        assert repeated["held"] == Decimal("0.00")
 
     finally:
         db.close()
@@ -656,3 +657,240 @@ def test_biller_catalog_rolls_back_when_commit_fails(monkeypatch):
 
     finally:
         db.close()
+
+
+
+def test_concurrent_holds_cannot_spend_the_same_available_balance(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'wallet-concurrency.db'}",
+        connect_args={"check_same_thread": False, "timeout": 10},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = factory()
+    try:
+        user = User(
+            name="Concurrent User",
+            email="concurrent@example.com",
+            phone="01000000991",
+        )
+        wallet = Wallet(user=user)
+        db.add_all([user, wallet])
+        db.flush()
+        db.add(
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="TopUp",
+                bucket="available",
+                direction="credit",
+                amount=Decimal("100.00"),
+                reason="Opening balance",
+                reference="CONCURRENT-OPENING",
+            )
+        )
+        db.commit()
+        wallet_id = wallet.wallet_id
+    finally:
+        db.close()
+
+    barrier = Barrier(2)
+
+    def attempt(reference):
+        session = factory()
+        try:
+            barrier.wait()
+            try:
+                hold_funds(session, wallet_id, Decimal("80.00"), reference)
+                return "held"
+            except HTTPException as exc:
+                if exc.status_code == 400:
+                    return "insufficient"
+                raise
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        outcomes = list(executor.map(attempt, ["CONCURRENT-A", "CONCURRENT-B"]))
+
+    assert sorted(outcomes) == ["held", "insufficient"]
+    verify = factory()
+    try:
+        from app.wallet.service import balances
+
+        totals = balances(verify, wallet_id)
+        assert totals["available"] == Decimal("20.00")
+        assert totals["held"] == Decimal("80.00")
+        held_rows = (
+            verify.query(LedgerEntry)
+            .filter(LedgerEntry.entry_type == "Hold", LedgerEntry.bucket == "held")
+            .count()
+        )
+        assert held_rows == 1
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_concurrent_duplicate_capture_is_applied_once(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'capture-concurrency.db'}",
+        connect_args={"check_same_thread": False, "timeout": 10},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = factory()
+    try:
+        user = User(
+            name="Capture User",
+            email="capture-concurrent@example.com",
+            phone="01000000992",
+        )
+        wallet = Wallet(user=user)
+        db.add_all([user, wallet])
+        db.flush()
+        db.add(
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="TopUp",
+                bucket="available",
+                direction="credit",
+                amount=Decimal("100.00"),
+                reason="Opening balance",
+                reference="CAPTURE-OPENING",
+            )
+        )
+        db.commit()
+        wallet_id = wallet.wallet_id
+        hold_funds(db, wallet_id, Decimal("75.00"), "CAPTURE-ONCE")
+    finally:
+        db.close()
+
+    barrier = Barrier(2)
+
+    def capture():
+        session = factory()
+        try:
+            barrier.wait()
+            return capture_funds(
+                session, wallet_id, Decimal("75.00"), "CAPTURE-ONCE"
+            )
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: capture(), range(2)))
+
+    assert all(result["available"] == Decimal("25.00") for result in results)
+    assert all(result["held"] == Decimal("0.00") for result in results)
+    verify = factory()
+    try:
+        capture_rows = (
+            verify.query(LedgerEntry)
+            .filter(
+                LedgerEntry.entry_type == "Capture",
+                LedgerEntry.reference == "CAPTURE-ONCE",
+            )
+            .count()
+        )
+        assert capture_rows == 1
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+def test_concurrent_duplicate_release_is_applied_once(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'release-concurrency.db'}",
+        connect_args={"check_same_thread": False, "timeout": 10},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = factory()
+    try:
+        user = User(
+            name="Release User",
+            email="release-concurrent@example.com",
+            phone="01000000993",
+        )
+        wallet = Wallet(user=user)
+        db.add_all([user, wallet])
+        db.flush()
+        db.add(
+            LedgerEntry(
+                wallet_id=wallet.wallet_id,
+                entry_type="TopUp",
+                bucket="available",
+                direction="credit",
+                amount=Decimal("100.00"),
+                reason="Opening balance",
+                reference="RELEASE-OPENING",
+            )
+        )
+        db.commit()
+        wallet_id = wallet.wallet_id
+        hold_funds(db, wallet_id, Decimal("75.00"), "RELEASE-ONCE")
+    finally:
+        db.close()
+
+    barrier = Barrier(2)
+
+    def release():
+        session = factory()
+        try:
+            barrier.wait()
+            return release_funds(
+                session, wallet_id, Decimal("75.00"), "RELEASE-ONCE"
+            )
+        finally:
+            session.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: release(), range(2)))
+
+    assert all(result["available"] == Decimal("100.00") for result in results)
+    assert all(result["held"] == Decimal("0.00") for result in results)
+    verify = factory()
+    try:
+        release_rows = (
+            verify.query(LedgerEntry)
+            .filter(
+                LedgerEntry.entry_type == "Release",
+                LedgerEntry.reference == "RELEASE-ONCE",
+            )
+            .count()
+        )
+        assert release_rows == 2
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+
+
+
+def test_biller_admin_authorization_fails_closed_without_authenticated_user():
+    from starlette.requests import Request
+
+    from app.billers.authorization import require_admin
+
+    request = Request({"type": "http", "headers": [], "query_string": b""})
+    try:
+        require_admin(request)
+        raise AssertionError("Expected unauthenticated request to be rejected")
+    except HTTPException as exc:
+        assert exc.status_code == 401
+
+
+def test_biller_admin_authorization_rejects_non_admin_user():
+    from starlette.requests import Request
+
+    from app.billers.authorization import require_admin
+
+    request = Request({"type": "http", "headers": [], "query_string": b""})
+    request.state.authenticated_user = type("Customer", (), {"role": "Customer"})()
+    try:
+        require_admin(request)
+        raise AssertionError("Expected non-admin request to be rejected")
+    except HTTPException as exc:
+        assert exc.status_code == 403

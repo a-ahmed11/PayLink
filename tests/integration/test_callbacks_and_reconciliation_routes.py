@@ -1,4 +1,6 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -8,8 +10,12 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.integrations.topupnet_callbacks import (
+    TopUpNetCallback,
+    process_callback,
+    sign_callback,
+)
 from app.integrations.topupnet_callbacks import router as callback_router
-from app.integrations.topupnet_callbacks import sign_callback
 from app.models.accounts import User, Wallet
 from app.models.catalog import Biller, BillerService
 from app.models.payment import Payment
@@ -195,3 +201,51 @@ def test_duplicate_topupnet_callback_publishes_payment_event_only_once(monkeypat
     assert published_events[0][0] == "topupnet.callback.received"
     test_app.state.test_engine.dispose()
 
+
+
+
+def test_simultaneous_duplicate_callbacks_are_persisted_once(tmp_path):
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'callback-concurrency.db'}",
+        connect_args={"check_same_thread": False, "timeout": 10},
+    )
+    Base.metadata.create_all(bind=engine)
+    factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    payment_id = seed_payment(factory, payment_id_status="SentToBiller")
+    callback = TopUpNetCallback(
+        callback_id="CB-CONCURRENT-ONCE",
+        payment_reference=str(payment_id),
+        status="success",
+    )
+    barrier = Barrier(2)
+
+    def deliver():
+        db = factory()
+        try:
+            barrier.wait()
+            return process_callback(db, callback)
+        finally:
+            db.close()
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(lambda _: deliver(), range(2)))
+
+    assert sorted(result["duplicate"] for result in results) == [False, True]
+    verify = factory()
+    try:
+        from app.models.integration import BillerCallbackRecord
+
+        assert (
+            verify.query(BillerCallbackRecord)
+            .filter(
+                BillerCallbackRecord.biller_name == "TopUpNet",
+                BillerCallbackRecord.callback_id == "CB-CONCURRENT-ONCE",
+            )
+            .count()
+            == 1
+        )
+    finally:
+        verify.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()
+        
