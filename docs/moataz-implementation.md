@@ -16,7 +16,25 @@ Each ledger row records a non-negative amount, a bucket (`available` or `held`) 
 
 ## Wallet transaction safety
 
-Wallet operations save their related ledger movements in one SQLAlchemy transaction. The service uses a small `_commit_or_rollback()` helper: it commits when the operation succeeds, and rolls back before re-raising an error if the commit fails. This prevents a failed save from leaving the SQLAlchemy session in a failed transaction state. With SQLite, `with_for_update()` does not provide row-level locking; it should not be treated as the concurrency protection for wallet operations.
+`hold_funds`, `capture_funds`, and `release_funds` are implemented in
+`app/wallet/service.py` and are used by the Payments service.
+
+Each financial operation locks the wallet before reading its ledger balance.
+Databases that support row locks use the wallet write operation as the
+serialization point; SQLite obtains a write lock with a no-op wallet update
+because SQLite ignores `SELECT ... FOR UPDATE`. This ensures two simultaneous
+holds cannot both spend the same available balance.
+
+`capture_funds` and `release_funds` are idempotent for the same payment
+reference and same amount. A repeated capture returns the current balances
+without adding another ledger row; a repeated release does the same. A
+conflicting terminal action (capture after release, release after capture, or
+the same action with a different amount) returns HTTP 409. Ledger writes are
+committed together, and `_commit_or_rollback()` rolls back failed commits.
+
+Concurrency tests use separate SQLAlchemy sessions and a file-backed SQLite
+database. They cover two simultaneous holds against a balance sufficient for
+only one payment, and simultaneous duplicate capture/release calls.
 
 ## SQLite
 
@@ -38,10 +56,21 @@ Wallet operations save their related ledger movements in one SQLAlchemy transact
 
 ## Deliberate boundaries / integration work remaining
 
-- Authentication and role-based authorization are not implemented. Biller management and verification decision routes are currently demo/admin operations and must be protected if auth is added by the team.
+- Authentication is not implemented in this repository. Biller Catalog write
+  operations (create/update biller, service, and promotion) now depend on
+  `app.billers.authorization.require_admin`. It requires the authentication
+  layer to set `request.state.authenticated_user` to the authenticated User
+  object and checks `role == "Admin"`. It fails closed with 401 when no
+  authenticated user is supplied and 403 for non-admin users. The team must
+  connect this dependency to its real authentication middleware before
+  administrative write APIs can be used. Public catalog reads and bill inquiry
+  remain public. Registration intentionally does not allow creating an Admin.
 - Verification approval is accepted as a decision input; document/identity verification itself is outside this module. A rejected upgrade request does not change the current verification level.
 - Top-up is a simulator, not a payment gateway integration.
-- Payments owner must integrate hold/release/charge movements into the shared ledger convention above. The current Wallet module does not expose payment hold endpoints to avoid competing with the Payments owner.
+- The Payments service already calls `hold_funds`, `capture_funds`, and
+  `release_funds` using the shared ledger convention. The wallet service
+  functions are internal service contracts; no separate public wallet payment
+  endpoints are exposed.
 - `create_all` is not a migration system. Add Alembic if the team requires schema upgrades without resetting local SQLite files.
 - Existing Payment model uses `users`, `wallets`, and `services` integer primary keys; the new models deliberately use those table names and integer IDs for compatibility.
 
@@ -59,3 +88,26 @@ Wallet operations save their related ledger movements in one SQLAlchemy transact
 - The same duplicate-name rule is checked when creating a service and when renaming an existing service.
 - Biller Catalog create/update operations use `_commit_or_rollback()`. If `commit()` raises an error, the session is rolled back before the error is re-raised.
 - `ServiceUpdate` contains only editable service fields. `service_id` and `biller_id` are not accepted as update fields; extra input fields are ignored by the current Pydantic schema configuration.
+
+
+## Wallet service contract for Callback and Reconciliation
+
+- Canonical PayLink payment reference: `str(payment.payment_id)`. This is the
+  value already sent to billers as `payment_reference`, accepted by the
+  TopUpNet callback schema, and used by reconciliation CSV matching.
+- Wallet operation amount: `payment.total_amount` (bill amount plus PayLink
+  fee). This is the amount reserved by `hold_funds` and must be passed unchanged
+  to `capture_funds` or `release_funds` for that reference.
+- Biller settlement amount: `payment.amount` (the bill amount, excluding the
+  PayLink fee). `ReconciliationService.payment_snapshot` deliberately compares
+  this value with the biller's settlement CSV amount. Do not pass this amount
+  to wallet capture/release.
+- Callback payload currently identifies the payment with `payment_reference`
+  and reports the outcome; it does not carry a trusted amount. The callback
+  handler must load the Payment row and use its stored `wallet_id` and
+  `total_amount` when it invokes the wallet service. Never trust an amount
+  supplied by a callback to decide how much wallet money to capture or release.
+- Duplicate deliveries with the same callback ID are persisted once by the
+  unique `(biller_name, callback_id)` constraint. Different callback IDs for
+  the same payment can still produce more than one event; the wallet service
+  therefore also enforces idempotency by payment reference and terminal action.

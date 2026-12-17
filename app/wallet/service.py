@@ -3,7 +3,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import case, func
+from sqlalchemy import case, func, update
 from sqlalchemy.orm import Session
 
 from app.accounts.service import ensure_customer_active
@@ -154,10 +154,26 @@ def _held_amount_for_reference(entries):
     return amount.quantize(CENT)
 
 
+def _lock_wallet_for_update(db: Session, wallet_id: int):
+    """Serialize wallet writes before reading ledger balances.
+
+    Row locks protect databases that support them. SQLite ignores FOR UPDATE,
+    so a no-op UPDATE obtains its database write lock before the balance check.
+    """
+    db.execute(
+        update(Wallet)
+        .where(Wallet.wallet_id == wallet_id)
+        .values(user_id=Wallet.user_id)
+        .execution_options(synchronize_session=False)
+    )
+    wallet = _wallet_for_id(db, wallet_id)
+    return wallet
+
+
 def hold_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     """Move funds from available to held for a payment."""
     _validate_funds_request(amount, reference)
-    wallet = _wallet_for_id(db, wallet_id)
+    wallet = _lock_wallet_for_update(db, wallet_id)
     ensure_customer_active(db, wallet.user_id)
     entries = _payment_entries(db, wallet_id, reference)
     if entries:
@@ -198,16 +214,27 @@ def hold_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
 def capture_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     """Consume previously held funds after a payment succeeds."""
     _validate_funds_request(amount, reference)
-    wallet = _wallet_for_id(db, wallet_id)
+    wallet = _lock_wallet_for_update(db, wallet_id)
     entries = _payment_entries(db, wallet_id, reference)
     if not any(entry.entry_type == "Hold" for entry in entries):
         raise HTTPException(
             status_code=409, detail="No held funds found for this payment"
         )
-    if any(entry.entry_type in {"Capture", "Release"} for entry in entries):
-        raise HTTPException(
-            status_code=409, detail="Payment has already been completed"
+    captured = [entry for entry in entries if entry.entry_type == "Capture"]
+    released = [entry for entry in entries if entry.entry_type == "Release"]
+    if captured:
+        captured_amount = sum(
+            (Decimal(str(entry.amount)) for entry in captured), Decimal("0.00")
         )
+        if captured_amount == amount:
+            db.rollback()
+            return balances(db, wallet.wallet_id)
+        raise HTTPException(
+            status_code=409,
+            detail="Payment was captured with a different amount",
+        )
+    if released:
+        raise HTTPException(status_code=409, detail="Payment was already released")
     if _held_amount_for_reference(entries) < amount:
         raise HTTPException(
             status_code=400, detail="Insufficient held balance for this payment"
@@ -231,16 +258,32 @@ def capture_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
 def release_funds(db: Session, wallet_id: int, amount: Decimal, reference: str):
     """Return previously held funds to available after a payment fails."""
     _validate_funds_request(amount, reference)
-    wallet = _wallet_for_id(db, wallet_id)
+    wallet = _lock_wallet_for_update(db, wallet_id)
     entries = _payment_entries(db, wallet_id, reference)
     if not any(entry.entry_type == "Hold" for entry in entries):
         raise HTTPException(
             status_code=409, detail="No held funds found for this payment"
         )
-    if any(entry.entry_type in {"Capture", "Release"} for entry in entries):
-        raise HTTPException(
-            status_code=409, detail="Payment has already been completed"
+    released = [entry for entry in entries if entry.entry_type == "Release"]
+    captured = [entry for entry in entries if entry.entry_type == "Capture"]
+    if released:
+        released_amount = sum(
+            (
+                Decimal(str(entry.amount))
+                for entry in released
+                if entry.bucket == "held" and entry.direction == "debit"
+            ),
+            Decimal("0.00"),
         )
+        if released_amount == amount:
+            db.rollback()
+            return balances(db, wallet.wallet_id)
+        raise HTTPException(
+            status_code=409,
+            detail="Payment was released with a different amount",
+        )
+    if captured:
+        raise HTTPException(status_code=409, detail="Payment was already captured")
     if _held_amount_for_reference(entries) < amount:
         raise HTTPException(
             status_code=400, detail="Insufficient held balance for this payment"

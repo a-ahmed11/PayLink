@@ -3,6 +3,7 @@ from decimal import Decimal, InvalidOperation
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.billers.authorization import require_admin
 from app.billers.schemas import (
     BillerCreate,
     BillerOut,
@@ -49,7 +50,11 @@ def get_billers(db: Session = Depends(get_db)):
 
 
 @router.post("", response_model=BillerOut, status_code=201)
-def add_biller(data: BillerCreate, db: Session = Depends(get_db)):
+def add_biller(
+    data: BillerCreate,
+    _admin=Depends(require_admin),
+    db: Session = Depends(get_db),
+):
     return create_biller(db, data)
 
 
@@ -57,6 +62,7 @@ def add_biller(data: BillerCreate, db: Session = Depends(get_db)):
 def edit_biller(
     biller_id: int,
     data: BillerUpdate,
+    _admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return update_biller(db, biller_id, data)
@@ -66,6 +72,7 @@ def edit_biller(
 def add_service(
     biller_id: int,
     data: ServiceCreate,
+    _admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return create_service(db, biller_id, data)
@@ -75,6 +82,7 @@ def add_service(
 def edit_service(
     service_id: int,
     data: ServiceUpdate,
+    _admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return update_service(db, service_id, data)
@@ -96,6 +104,7 @@ def get_services(
 def add_promotion(
     biller_id: int,
     data: PromotionCreate,
+    _admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return create_promotion(db, biller_id, data)
@@ -119,6 +128,7 @@ def get_promotions(
 def edit_promotion(
     promotion_id: int,
     data: PromotionUpdate,
+    _admin=Depends(require_admin),
     db: Session = Depends(get_db),
 ):
     return update_promotion(db, promotion_id, data)
