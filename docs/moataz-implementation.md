@@ -56,15 +56,6 @@ only one payment, and simultaneous duplicate capture/release calls.
 
 ## Deliberate boundaries / integration work remaining
 
-- Authentication is not implemented in this repository. Biller Catalog write
-  operations (create/update biller, service, and promotion) now depend on
-  `app.billers.authorization.require_admin`. It requires the authentication
-  layer to set `request.state.authenticated_user` to the authenticated User
-  object and checks `role == "Admin"`. It fails closed with 401 when no
-  authenticated user is supplied and 403 for non-admin users. The team must
-  connect this dependency to its real authentication middleware before
-  administrative write APIs can be used. Public catalog reads and bill inquiry
-  remain public. Registration intentionally does not allow creating an Admin.
 - Verification approval is accepted as a decision input; document/identity verification itself is outside this module. A rejected upgrade request does not change the current verification level.
 - Top-up is a simulator, not a payment gateway integration.
 - The Payments service already calls `hold_funds`, `capture_funds`, and
