@@ -10,7 +10,9 @@ def test_electroco_v2_signs_requests_and_converts_piasters():
     async def run():
         electroco.reset_mock_state()
         transport = httpx.ASGITransport(app=electroco.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://electroco") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://electroco"
+        ) as client:
             adapter = ElectroCoV2Adapter(
                 "http://electroco",
                 signing_secret="test-secret",

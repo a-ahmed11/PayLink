@@ -151,9 +151,7 @@ def test_biller_service_and_required_fields():
             json={
                 "name": "Electricity Bill",
                 "service_type": "electricity",
-                "required_fields": [
-                    {"name": "meter_number", "label": "Meter Number"}
-                ],
+                "required_fields": [{"name": "meter_number", "label": "Meter Number"}],
             },
         )
 
@@ -453,11 +451,7 @@ def test_blocked_customer_cannot_top_up_or_hold_funds():
         db = TestingSession()
 
         try:
-            wallet = (
-                db.query(Wallet)
-                .filter(Wallet.user_id == user["user_id"])
-                .first()
-            )
+            wallet = db.query(Wallet).filter(Wallet.user_id == user["user_id"]).first()
 
             try:
                 hold_funds(db, wallet.wallet_id, Decimal("10.00"), "PAY-BLOCKED-1")
@@ -487,9 +481,7 @@ def test_blocking_customer_does_not_prevent_finishing_existing_held_payment():
         db.commit()
 
         # Existing payments must still be settled or released to avoid stuck funds.
-        result = release_funds(
-            db, wallet_id, Decimal("100.00"), "PAY-BEFORE-BLOCK"
-        )
+        result = release_funds(db, wallet_id, Decimal("100.00"), "PAY-BEFORE-BLOCK")
 
         assert result["available"] == Decimal("1000.00")
         assert result["held"] == Decimal("0.00")
@@ -659,7 +651,6 @@ def test_biller_catalog_rolls_back_when_commit_fails(monkeypatch):
         db.close()
 
 
-
 def test_concurrent_holds_cannot_spend_the_same_available_balance(tmp_path):
     engine = create_engine(
         f"sqlite:///{tmp_path / 'wallet-concurrency.db'}",
@@ -772,9 +763,7 @@ def test_concurrent_duplicate_capture_is_applied_once(tmp_path):
         session = factory()
         try:
             barrier.wait()
-            return capture_funds(
-                session, wallet_id, Decimal("75.00"), "CAPTURE-ONCE"
-            )
+            return capture_funds(session, wallet_id, Decimal("75.00"), "CAPTURE-ONCE")
         finally:
             session.close()
 
@@ -840,9 +829,7 @@ def test_concurrent_duplicate_release_is_applied_once(tmp_path):
         session = factory()
         try:
             barrier.wait()
-            return release_funds(
-                session, wallet_id, Decimal("75.00"), "RELEASE-ONCE"
-            )
+            return release_funds(session, wallet_id, Decimal("75.00"), "RELEASE-ONCE")
         finally:
             session.close()
 
@@ -866,7 +853,6 @@ def test_concurrent_duplicate_release_is_applied_once(tmp_path):
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
-
 
 
 def test_biller_admin_authorization_fails_closed_without_authenticated_user():

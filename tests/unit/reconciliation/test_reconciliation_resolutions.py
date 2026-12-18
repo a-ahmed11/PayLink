@@ -22,7 +22,9 @@ def test_unknown_payment_resolution_candidates_are_persisted():
             biller_name="TopUpNet",
             settlement_date=date(2026, 12, 14),
             payments=[PaymentSnapshot("7001", Decimal("30.00"), "Unknown")],
-            settlement_entries=[SettlementEntry("7001", Decimal("30.00"), "not_received")],
+            settlement_entries=[
+                SettlementEntry("7001", Decimal("30.00"), "not_received")
+            ],
         )
         report_id = ReconciliationService.persist_report(db, report)
         resolution = (

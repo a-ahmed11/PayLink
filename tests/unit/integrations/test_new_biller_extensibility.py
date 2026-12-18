@@ -12,23 +12,23 @@ def test_new_biller_adapter_can_be_added_by_new_module_and_configuration(
 ):
     plugin = tmp_path / "new_biller_plugin.py"
     plugin.write_text(
-        '''from collections.abc import Mapping\n'''
-        '''from typing import Any\n'''
-        '''from app.integrations.base_adapter import BillerAdapter\n'''
-        '''\n'''
-        '''class NewBillerAdapter(BillerAdapter):\n'''
-        '''    def __init__(self, base_url: str, *, timeout: float = 10.0):\n'''
-        '''        self.base_url = base_url\n'''
-        '''        self.timeout = timeout\n'''
-        '''\n'''
-        '''    async def inquire(self, request: Mapping[str, Any]) -> Mapping[str, Any]:\n'''
-        '''        return {"status": "SUCCESS", "provider": "NewBiller"}\n'''
-        '''\n'''
-        '''    async def pay(self, request: Mapping[str, Any]) -> Mapping[str, Any]:\n'''
-        '''        return {"status": "SUCCESS", "provider": "NewBiller"}\n'''
-        '''\n'''
-        '''    async def query_status(self, payment_ref: str) -> Mapping[str, Any]:\n'''
-        '''        return {"status": "SUCCESS", "payment_reference": payment_ref}\n''',
+        """from collections.abc import Mapping\n"""
+        """from typing import Any\n"""
+        """from app.integrations.base_adapter import BillerAdapter\n"""
+        """\n"""
+        """class NewBillerAdapter(BillerAdapter):\n"""
+        """    def __init__(self, base_url: str, *, timeout: float = 10.0):\n"""
+        """        self.base_url = base_url\n"""
+        """        self.timeout = timeout\n"""
+        """\n"""
+        """    async def inquire(self, request: Mapping[str, Any]) -> Mapping[str, Any]:\n"""
+        """        return {"status": "SUCCESS", "provider": "NewBiller"}\n"""
+        """\n"""
+        """    async def pay(self, request: Mapping[str, Any]) -> Mapping[str, Any]:\n"""
+        """        return {"status": "SUCCESS", "provider": "NewBiller"}\n"""
+        """\n"""
+        """    async def query_status(self, payment_ref: str) -> Mapping[str, Any]:\n"""
+        """        return {"status": "SUCCESS", "payment_reference": payment_ref}\n""",
         encoding="utf-8",
     )
     monkeypatch.syspath_prepend(str(tmp_path))

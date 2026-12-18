@@ -14,7 +14,6 @@ import pytest
 from app.integrations.base_adapter import BillerTimeoutError
 from app.integrations.electroco_adapter import ElectroCoAdapter
 
-
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -42,8 +41,8 @@ def test_electroco_12_second_mock_delay_exceeds_real_10_second_timeout():
     port = _free_local_port()
     base_url = f"http://127.0.0.1:{port}"
     environment = os.environ.copy()
-    environment["PYTHONPATH"] = str(REPOSITORY_ROOT) + os.pathsep + environment.get(
-        "PYTHONPATH", ""
+    environment["PYTHONPATH"] = (
+        str(REPOSITORY_ROOT) + os.pathsep + environment.get("PYTHONPATH", "")
     )
     process = subprocess.Popen(
         [

@@ -25,9 +25,7 @@ def _settlement_window_utc(settlement_date: date) -> tuple[datetime, datetime]:
     SQLite schema. Build the local business-day boundaries first so timezone/DST
     rules are applied before converting them to the same UTC storage convention.
     """
-    local_start = datetime.combine(
-        settlement_date, time.min, tzinfo=SYSTEM_TIMEZONE
-    )
+    local_start = datetime.combine(settlement_date, time.min, tzinfo=SYSTEM_TIMEZONE)
     local_end = local_start + timedelta(days=1)
     return (
         local_start.astimezone(timezone.utc).replace(tzinfo=None),
@@ -50,9 +48,7 @@ def _payments_for_settlement(
     """
     start_utc, end_utc = _settlement_window_utc(settlement_date)
     payment_ids = {
-        int(reference)
-        for reference in settlement_references
-        if reference.isdigit()
+        int(reference) for reference in settlement_references if reference.isdigit()
     }
     query = (
         db.query(Payment)

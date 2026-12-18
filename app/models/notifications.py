@@ -10,9 +10,7 @@ from app.database import Base
 class NotificationRecord(Base):
     __tablename__ = "notifications"
     __table_args__ = (
-        UniqueConstraint(
-            "event_key", "channel", name="uq_notifications_event_channel"
-        ),
+        UniqueConstraint("event_key", "channel", name="uq_notifications_event_channel"),
     )
 
     notification_id = Column(Integer, primary_key=True, index=True)

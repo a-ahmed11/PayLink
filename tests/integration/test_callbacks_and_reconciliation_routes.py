@@ -146,6 +146,7 @@ def test_callback_cannot_change_a_final_payment_state(monkeypatch):
     assert response.json()["ignored_reason"] == "payment_already_final"
     test_app.state.test_engine.dispose()
 
+
 def test_reconciliation_endpoint_persists_hard_case_7_report():
     test_app, factory = make_test_app()
     seed_payment(factory, payment_id_status="Failed")
@@ -210,8 +211,6 @@ def test_duplicate_topupnet_callback_publishes_payment_event_only_once(monkeypat
     test_app.state.test_engine.dispose()
 
 
-
-
 def test_simultaneous_duplicate_callbacks_are_persisted_once(tmp_path):
     engine = create_engine(
         f"sqlite:///{tmp_path / 'callback-concurrency.db'}",
@@ -256,14 +255,13 @@ def test_simultaneous_duplicate_callbacks_are_persisted_once(tmp_path):
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
-        
 
 
 def test_reconciliation_publishes_persisted_report_and_mismatch_events(monkeypatch):
     from types import SimpleNamespace
 
-    from app.models.reconciliation import ReconciliationReportRecord
     import app.reconciliation.routes as reconciliation_module
+    from app.models.reconciliation import ReconciliationReportRecord
 
     test_app, factory = make_test_app()
     seed_payment(factory, payment_id_status="Failed")
@@ -273,9 +271,10 @@ def test_reconciliation_publishes_persisted_report_and_mismatch_events(monkeypat
         # A separate DB session proves the report is committed before publication.
         verifier = factory()
         try:
-            assert verifier.get(
-                ReconciliationReportRecord, payload["report_id"]
-            ) is not None
+            assert (
+                verifier.get(ReconciliationReportRecord, payload["report_id"])
+                is not None
+            )
         finally:
             verifier.close()
         published_events.append((event_name, dict(payload)))
@@ -303,7 +302,10 @@ def test_reconciliation_publishes_persisted_report_and_mismatch_events(monkeypat
     report_id = response.json()["report_id"]
     assert published_events[0][1]["event_id"] == f"reconciliation-report:{report_id}"
     assert published_events[1][1]["event_id"] == f"reconciliation-mismatch:{report_id}"
-    assert published_events[1][1]["discrepancies"][0]["discrepancy_type"] == "STATUS_MISMATCH"
+    assert (
+        published_events[1][1]["discrepancies"][0]["discrepancy_type"]
+        == "STATUS_MISMATCH"
+    )
     test_app.state.test_engine.dispose()
 
 

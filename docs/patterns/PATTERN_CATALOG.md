@@ -28,7 +28,9 @@ if biller_name == "ElectroCo":
 elif biller_name == "AquaCo":
     response = await client.post(url, content=build_soap_xml(meter_id, amount))
 else:
-    response = await client.post(url, json={"subscriber": meter_id, "value": str(amount)})
+    response = await client.post(
+        url, json={"subscriber": meter_id, "value": str(amount)}
+    )
 # Each branch then parses different status and error fields.
 ```
 
