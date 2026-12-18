@@ -20,7 +20,9 @@ def test_electroco_adapter_inquiry_and_payment_against_mock():
     async def run():
         electroco.reset_mock_state()
         transport = httpx.ASGITransport(app=electroco.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://electroco") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://electroco"
+        ) as client:
             adapter = ElectroCoAdapter("http://electroco", client=client)
             inquiry = await adapter.inquire({"meter_number": "MTR-1"})
             payment = await adapter.pay(
@@ -57,7 +59,9 @@ def test_aquaco_adapter_xml_inquiry_payment_and_overpayment_mapping():
     async def run():
         aquaco.reset_mock_state()
         transport = httpx.ASGITransport(app=aquaco.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://aquaco") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://aquaco"
+        ) as client:
             adapter = AquaCoAdapter("http://aquaco", client=client)
             inquiry = await adapter.inquire({"account_number": "ACC-1"})
             success = await adapter.pay(
@@ -86,7 +90,9 @@ def test_topupnet_adapter_returns_sent_to_biller_for_accepted():
     async def run():
         topupnet.reset_mock_state()
         transport = httpx.ASGITransport(app=topupnet.app)
-        async with httpx.AsyncClient(transport=transport, base_url="http://topupnet") as client:
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://topupnet"
+        ) as client:
             adapter = TopUpNetAdapter("http://topupnet", client=client)
             result = await adapter.pay(
                 {

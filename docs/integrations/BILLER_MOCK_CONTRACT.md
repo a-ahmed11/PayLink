@@ -66,7 +66,7 @@ To deliver the callback automatically in local development, call the mock helper
 
 The PayLink receiver is `POST /integrations/callbacks/topupnet` and expects `X-TopUpNet-Signature` containing an HMAC-SHA256 hex digest of the raw request body using `TOPUPNET_CALLBACK_SECRET`. This is a **provisional local authentication contract**. The repository contains the team decision that callback authentication follows the provided mock contract, but no separate signed callback contract was present in the uploaded repository snapshot. Confirm the scheme with the team/instructor before final submission.
 
-Callbacks are deduplicated by `(biller_name, callback_id)`. Duplicate deliveries increment the persisted duplicate counter. A callback for a missing or already-final payment is logged but not published for processing. For a valid non-final payment, the callback event `topupnet.callback.received` is published; Payment Processing owns the state transition and wallet hold finalization/release.
+Callbacks are deduplicated by `(biller_name, callback_id)`. Duplicate deliveries increment the persisted duplicate counter. A callback for a missing or already-final payment is logged but not published for processing. For a valid non-final payment, the callback event `topupnet.callback.received` is published with `event_id=topupnet:{callback_id}`, an `event_type` and UTC `occurred_at`; Payment Processing owns the state transition and wallet hold finalization/release.
 
 ## ElectroCo v2 local mock contract
 

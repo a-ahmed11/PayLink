@@ -1,4 +1,3 @@
-
 from decimal import Decimal
 
 import pytest
@@ -156,9 +155,7 @@ def test_failed_inquiry_does_not_charge_wallet(
     assert db_session.query(LedgerEntry).count() == 0
 
 
-def test_topupnet_inquiry_returns_501(
-    inquiry_client, sample_service, monkeypatch
-):
+def test_topupnet_inquiry_returns_501(inquiry_client, sample_service, monkeypatch):
     service = prepare_service(sample_service, "TopUpNet")
 
     mock_biller(
@@ -176,9 +173,7 @@ def test_topupnet_inquiry_returns_501(
     assert response.status_code == 501
 
 
-def test_inquiry_rejects_inactive_service(
-    inquiry_client, sample_service, monkeypatch
-):
+def test_inquiry_rejects_inactive_service(inquiry_client, sample_service, monkeypatch):
     service = prepare_service(sample_service, "ElectroCo")
     service.is_active = False
 
@@ -198,9 +193,7 @@ def test_inquiry_rejects_inactive_service(
     assert response.status_code == 400
 
 
-def test_inquiry_rejects_inactive_biller(
-    inquiry_client, sample_service, monkeypatch
-):
+def test_inquiry_rejects_inactive_biller(inquiry_client, sample_service, monkeypatch):
     service = prepare_service(sample_service, "ElectroCo")
     service.biller.is_active = False
 

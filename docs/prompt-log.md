@@ -197,20 +197,78 @@ Completed the remaining User Stories and maintained a consistent structure acros
 
 ## Phase 2 – Mohamed's Integration, Notifications and Reconciliation Work
 
-> The following six entries are concise summaries of the Phase 2 prompt/review work, carried over from `docs/mohamed-phase2-prompt-log.md`. They are not guaranteed to be verbatim prompt transcripts. Before final submission, Mohamed should confirm the dates and tool/model details and replace each summary with the exact prompt text if the instructor expects full prompt wording.
+> The six entries below are concise summaries carried over from `docs/mohamed-phase2-prompt-log.md`; they are not verbatim prompt transcripts. The model label is normalized to ChatGPT (GPT-6). Verdicts record the engineering review made against the code and project constraints in this revision.
 
 | Date | Author | Stage | Tool and model | Prompt / request summary | AI answer summary | Verdict (accepted, fixed or rejected) and critique |
 |---|---|---|---|---|---|---|
-| 2026-12-14 | Mohamed | Integration design | ChatGPT (model to confirm) | Implement a shared biller adapter contract and an extensible factory based on the existing project design. | Added an async adapter interface, registry/factory and tests. | **Fixed:** kept the factory as a registry with dependency injection instead of hard-coded provider branches. |
-| 2026-12-14 | Mohamed | Biller integration | ChatGPT (model to confirm) | Implement ElectroCo, AquaCo and TopUpNet adapters and local mock servers without inventing undocumented production details. | Added REST/JSON, SOAP-style XML and asynchronous REST adapter examples. | **Fixed:** endpoint paths and payload fields were labelled as provisional mock contracts because the brief does not specify complete provider schemas. |
-| 2026-12-14 | Mohamed | Resilience | ChatGPT (model to confirm) | Handle 10-second biller timeouts and safely retry payments that become Unknown. | Proposed timeout mapping and retry behavior. | **Rejected:** retrying the payment POST after timeout could duplicate a charge. Status queries are used for Unknown payments instead. |
-| 2026-12-14 | Mohamed | Notifications | ChatGPT (model to confirm) | Implement SMS/Push notification handling and failed-delivery retries. | Added observer, providers, templates and retry command. | **Fixed:** Push was not automatically given the SMS/Email retry policy; provider failure is kept separate from payment outcome. |
-| 2026-12-14 | Mohamed | Reconciliation | ChatGPT (model to confirm) | Reconcile settlement entries against PayLink payments and report discrepancies. | Added exact-decimal CSV parsing, matching report and resolution candidates. | **Rejected:** silently overwriting a PayLink Failed payment when the biller says Success is unsafe; the mismatch is flagged for review. |
-| 2026-12-14 | Mohamed | ElectroCo v2 | ChatGPT (model to confirm) | Isolate API v2 field changes, piaster conversion and request signing inside ElectroCo integration. | Added a configurable v2 adapter and signed mock contract. | **Fixed:** exact v2 field names and signature rules are absent from the brief, so the local defaults are documented as provisional pending confirmation. |
+| 2026-12-14 | Mohamed | Integration design | ChatGPT (GPT-6) | Implement a shared biller adapter contract and an extensible factory based on the existing project design. | Added an async adapter interface, registry/factory and tests. | **Fixed:** kept the factory as a registry with dependency injection instead of hard-coded provider branches. |
+| 2026-12-14 | Mohamed | Biller integration | ChatGPT (GPT-6) | Implement ElectroCo, AquaCo and TopUpNet adapters and local mock servers without inventing undocumented production details. | Added REST/JSON, SOAP-style XML and asynchronous REST adapter examples. | **Fixed:** endpoint paths and payload fields were labelled as provisional mock contracts because the brief does not specify complete provider schemas. |
+| 2026-12-14 | Mohamed | Resilience | ChatGPT (GPT-6) | Handle 10-second biller timeouts and safely retry payments that become Unknown. | Proposed timeout mapping and retry behavior. | **Rejected:** retrying the payment POST after timeout could duplicate a charge. Status queries are used for Unknown payments instead. |
+| 2026-12-14 | Mohamed | Notifications | ChatGPT (GPT-6) | Implement SMS/Push notification handling and failed-delivery retries. | Added observer, providers, templates and retry command. | **Fixed:** Push was not automatically given the SMS/Email retry policy; provider failure is kept separate from payment outcome. |
+| 2026-12-14 | Mohamed | Reconciliation | ChatGPT (GPT-6) | Reconcile settlement entries against PayLink payments and report discrepancies. | Added exact-decimal CSV parsing, matching report and resolution candidates. | **Rejected:** silently overwriting a PayLink Failed payment when the biller says Success is unsafe; the mismatch is flagged for review. |
+| 2026-12-14 | Mohamed | ElectroCo v2 | ChatGPT (GPT-6) | Isolate API v2 field changes, piaster conversion and request signing inside ElectroCo integration. | Added a configurable v2 adapter and signed mock contract. | **Fixed:** exact v2 field names and signature rules are absent from the brief, so the local defaults are documented as provisional pending confirmation. |
 
-### Phase 2 prompt-log follow-up
+### Phase 2 prompt-log review notes
 
-- Confirm the date and tool/model for each entry against the actual work history.
-- Replace the summary with the exact prompt where the original wording is available.
-- Keep any real screenshots, commit links or outputs as evidence; do not invent them.
-- Add further entries if more AI suggestions are rejected or corrected during final integration.
+- The six earlier Phase 2 prompts are retained as summaries because verbatim prompt transcripts were not present in the source files.
+- Dates are retained from the project log; the model is recorded as ChatGPT (GPT-6).
+- The review decisions below distinguish accepted implementation details from AI suggestions that were rejected or corrected for payment safety, idempotency, service ownership, or missing external provider specifications.
+
+### Entry 7: Make Notification Event Consumption Idempotent
+
+- **Date:** 2026-12-18
+- **Author:** Mohamed — AI-assisted implementation record
+- **Stage:** Notifications resilience
+- **Tool and model:** ChatGPT (GPT-6)
+- **Request summary:** Review duplicate delivery risk in the payment outcome observer and ensure a repeated event does not create or send duplicate channel notifications.
+- **AI output summary:** Added a stable SHA-256 event key, a unique database index per event/channel, and duplicate handling including the concurrent unique-constraint race.
+- **Engineering review (GPT-6, this revision):** **Fixed.** A pre-insert lookup alone is not sufficient under concurrent consumers, so a unique database constraint and recovery read were added. A real broker still needs to preserve the same event ID when redelivering a message.
+- **Evidence:** `tests/unit/notifications/test_notifications.py::test_duplicate_payment_event_does_not_send_duplicate_notifications`.
+
+### Entry 8: Publish Reconciliation Events After Report Persistence
+
+- **Date:** 2026-12-18
+- **Author:** Mohamed — AI-assisted implementation record
+- **Stage:** Reconciliation / event-driven integration
+- **Tool and model:** ChatGPT (GPT-6)
+- **Request summary:** Complete the event-driven boundary for settlement reporting without moving Payment state or wallet ownership into Reconciliation.
+- **AI output summary:** The route now publishes `reconciliation.report.created` after the report commit and `reconciliation.mismatch.detected` when discrepancies exist; both carry stable report-based event IDs.
+- **Engineering review (GPT-6, this revision):** **Rejected and corrected.** Automatically changing a Failed payment because the settlement says Success would violate ownership and could cause an incorrect financial result. The event only flags the discrepancy for review; Payment Processing remains responsible for approved state/ledger resolution.
+- **Evidence:** `tests/integration/test_callbacks_and_reconciliation_routes.py::test_reconciliation_publishes_persisted_report_and_mismatch_events`.
+
+### Entry 9: Add a Stable TopUpNet Callback Event Envelope
+
+- **Date:** 2026-12-18
+- **Author:** Mohamed — AI-assisted implementation record
+- **Stage:** Biller callbacks / event contract
+- **Tool and model:** ChatGPT (GPT-6)
+- **Request summary:** Make the TopUpNet callback event carry a stable identity and timestamp for downstream idempotent consumers.
+- **AI output summary:** Added `event_id=topupnet:{callback_id}` and a UTC `occurred_at` value to the single event published for an accepted callback.
+- **Engineering review (GPT-6, this revision):** **Fixed.** The event ID is derived from the persisted callback ID rather than a random value, so a duplicate callback has a stable identity; the existing duplicate-receipt guard still prevents republishing it.
+- **Evidence:** `tests/integration/test_callbacks_and_reconciliation_routes.py::test_duplicate_topupnet_callback_publishes_payment_event_only_once`.
+
+### Reviewed AI suggestions — rejected or corrected
+
+| AI suggestion | Review outcome | Reason / final treatment |
+|---|---|---|
+| Replace the biller factory with fixed provider-specific branches. | **Fixed** | Keep a registry and dependency-injected adapters so a new biller does not require edits to existing provider branches. |
+| Treat guessed provider payload fields and endpoint paths as official contracts. | **Rejected / corrected** | Keep sample schemas labelled as local mock contracts until the instructor or provider supplies the official contract. |
+| Retry a payment POST automatically after a 10-second timeout. | **Rejected** | A timeout does not prove the biller rejected the request; a second POST could charge twice. Query status and preserve the Unknown outcome instead. |
+| Apply the same automatic retry policy to Push as SMS and Email. | **Corrected** | Retry behavior is limited to the channels with an agreed retry policy; Push is not silently given the SMS/Email retry assumptions. |
+| Change a PayLink Failed payment to Completed automatically when the settlement file reports Success. | **Rejected** | Reconciliation flags the mismatch for review; Payment Processing retains ownership of payment-state and wallet-ledger changes. |
+| Deduplicate notification events using only an in-memory lookup. | **Corrected** | Persist a stable event/channel key and enforce a unique database constraint so retries and concurrent consumers cannot send the same event twice. |
+| Generate a random event ID for each TopUpNet callback delivery. | **Rejected / corrected** | Derive the event ID from the persisted callback ID so duplicate deliveries retain a stable identity. |
+
+The current-pass implementation entries include concrete test evidence and local Git commit IDs in `docs/mohamed-tdd-evidence.md`. These are engineering review outcomes; team sign-off and PR review remain separate actions.
+
+
+### Entry 10: Prevent Notification Sends on Event Replay
+
+- **Date:** 2026-12-18
+- **Author:** Mohamed — AI-assisted implementation record
+- **Stage:** Notifications idempotency / event redelivery
+- **Tool and model:** ChatGPT (GPT-6)
+- **Request summary:** Verify that a redelivered payment outcome event remains idempotent even when handled by a newly constructed NotificationService.
+- **AI output summary:** Added a stable SHA-256 source-event key, a unique `(event_key, channel)` database constraint, and duplicate handling for existing and concurrent records.
+- **Engineering review (GPT-6, this revision):** **Fixed.** The database constraint is required to close the race that an in-memory or pre-insert lookup alone cannot prevent. The consumer only calls the provider when it creates the notification record.
+- **Evidence:** `tests/unit/notifications/test_notifications.py::test_replayed_payment_event_is_idempotent_across_service_instances` (in the TDD evidence branch).

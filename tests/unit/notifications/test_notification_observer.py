@@ -21,9 +21,7 @@ def test_observer_converts_payment_event_into_sms_and_push_records():
     bus = AsyncEventBus()
     sms = MockSMSProvider()
     push = MockPushProvider()
-    observer = NotificationObserver(
-        bus, factory, {"sms": sms, "push": push}
-    )
+    observer = NotificationObserver(bus, factory, {"sms": sms, "push": push})
     try:
         asyncio.run(
             bus.publish(
@@ -101,4 +99,3 @@ def test_sms_outage_does_not_escape_publisher_and_retries_to_undelivered():
     finally:
         observer.close()
         engine.dispose()
-

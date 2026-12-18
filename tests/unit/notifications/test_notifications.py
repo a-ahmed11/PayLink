@@ -57,6 +57,7 @@ def test_sms_is_marked_undelivered_after_three_retries_but_push_is_separate():
         db.close()
         engine.dispose()
 
+
 def test_sms_retry_can_succeed_and_stops_after_delivery():
     db = make_session()
     try:
@@ -65,7 +66,11 @@ def test_sms_retry_can_succeed_and_stops_after_delivery():
         records = asyncio.run(
             service.notify_payment_outcome(
                 "payment.failed",
-                {"payment_reference": "1002", "phone_number": "01000000001", "reason": "Biller declined"},
+                {
+                    "payment_reference": "1002",
+                    "phone_number": "01000000001",
+                    "reason": "Biller declined",
+                },
             )
         )
         record = records[0]
@@ -80,6 +85,7 @@ def test_sms_retry_can_succeed_and_stops_after_delivery():
         engine = db.info.pop("test_engine")
         db.close()
         engine.dispose()
+
 
 def test_email_retry_is_supported_and_push_retry_is_not_assumed():
     db = make_session()
@@ -103,6 +109,40 @@ def test_email_retry_is_supported_and_push_retry_is_not_assumed():
         assert email_record.status == "Delivered"
         assert not asyncio.run(service.retry_notification(push_record.notification_id))
         assert push_record.retry_count == 0
+    finally:
+        engine = db.info.pop("test_engine")
+        db.close()
+        engine.dispose()
+
+
+def test_replayed_payment_event_is_idempotent_across_service_instances():
+    from app.models.notifications import NotificationRecord
+
+    db = make_session()
+    try:
+        sms = MockSMSProvider([True, True])
+        payload = {
+            "event_id": "payment-completed:2026:1005",
+            "payment_reference": "1005",
+            "phone_number": "01000000005",
+            "amount": "25.00",
+        }
+
+        first = asyncio.run(
+            NotificationService(db, {"sms": sms}).notify_payment_outcome(
+                "payment.completed", payload
+            )
+        )
+        # Simulate a redelivery after the original event handler was recreated.
+        second = asyncio.run(
+            NotificationService(db, {"sms": sms}).notify_payment_outcome(
+                "payment.completed", payload
+            )
+        )
+
+        assert first[0].notification_id == second[0].notification_id
+        assert db.query(NotificationRecord).count() == 1
+        assert len(sms.sent_messages) == 1
     finally:
         engine = db.info.pop("test_engine")
         db.close()

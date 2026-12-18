@@ -1,61 +1,96 @@
 # Mohamed Phase 2 Change Manifest
 
-This manifest describes the Mohamed-owned implementation and documentation in the delivered source snapshot and compares it with the uploaded baseline project snapshot(s) dated 2026-12-14. The earlier draft named `PayLink.zip`; the updated draft named `PayLink1.zip`. This manifest helps the team review changes before copying or merging them into the latest shared branch.
+This manifest describes the Mohamed-owned source, tests and documentation included in
+this final source snapshot. It does not claim that every file changed in the whole team
+repository is owned by Mohamed; the shared working snapshot also contains team-owned
+Accounts/Wallet, Biller Catalog, Fees/Payments, Docker and CI changes.
 
-The archive is a clean source export; it excludes `.git`, local databases, coverage output, IDE state and Python/test caches.
+## Mohamed-owned application files
 
-## Existing project files updated
+- `app/integrations/` – shared adapter interface, HTTP helper, ElectroCo v1/v2, AquaCo,
+  TopUpNet, configuration-driven Factory/composition, status-query Command and callback
+  ingestion.
+- `app/mocks/` – local ElectroCo, AquaCo and TopUpNet mock servers.
+- `app/events/` – asynchronous in-process Observer event bus.
+- `app/notifications/` – providers, templates, persistence/delivery/retry service,
+  Observer subscriber, retry Command and local bootstrap.
+- `app/reconciliation/` – settlement CSV parsing, report generation, discrepancy
+  persistence, resolution candidates, API endpoints and report/mismatch event publishing.
+- `app/models/integration.py`, `app/models/notifications.py`,
+  `app/models/reconciliation.py` – persisted callback, notification and reconciliation
+  records. Notification records include a stable event key and unique event/channel index.
+- `app/main.py` – registers module routes/models and applies the notification event-key
+  schema upgrade for an existing SQLite database. This file is shared with the application
+  bootstrap and should be reviewed by the team.
 
-- `.env.example` – documents local callback and ElectroCo v2 mock secrets; notes that current database config is SQLite and does not consume the `DB_*` placeholders.
-- `README.md` – links to Mohamed's Phase 2 setup, module documentation, verification summary and remaining team dependencies.
-- `requirements.txt` – includes `pytest-cov` for local coverage reporting.
-- `pyproject.toml` – contains Ruff configuration.
-- `Dockerfile`, `docker-compose.yaml`, `.github/workflows/ci.yml` – project setup and team integration files present in the uploaded working snapshot; review ownership before merging these shared files.
-- `app/main.py` – registers the callback and reconciliation routers, imports the models for SQLAlchemy metadata, and wires the local notification observer.
-- `app/models/__init__.py` – imports the new callback, notification and reconciliation models so they are included in SQLAlchemy metadata.
-- `app/integrations/__init__.py` – exports the adapter contracts, concrete adapters and normalized exceptions.
-- `app/integrations/base_adapter.py` – standardizes the async adapter interface and shared integration errors.
+## Mohamed-owned tests
 
-## New application files
+- `tests/unit/integrations/` – adapters, ElectroCo v2, factory/config, new-biller
+  extensibility, retry command, callback authentication/deduplication, mock contracts, and
+  the live-server `X-Mock-Delay-Ms: 12000` / 10-second timeout test.
+- `tests/unit/notifications/` – event bus, Observer, provider failure, retry and
+  notification event idempotency.
+- `tests/unit/reconciliation/` – CSV validation, matching, mismatch, persistence and
+  resolution-candidate behavior.
+- `tests/integration/test_callbacks_and_reconciliation_routes.py` – callback route,
+  duplicate callback event publishing, Reconciliation report persistence and report/mismatch
+  events.
 
-- `app/events/` – local asynchronous Observer-style event bus.
-- `app/integrations/` – shared HTTP helper, configuration-driven factory composition, ElectroCo v1/v2, AquaCo and TopUpNet adapters, Unknown-payment status-query Command, and TopUpNet callback ingestion.
-- `app/mocks/` – local FastAPI mock servers for ElectroCo, AquaCo and TopUpNet.
-- `app/models/` – persisted biller callback, notification and reconciliation records.
-- `app/notifications/` – provider abstractions, mock providers, templates, persistence/delivery/retry service, Observer subscriber and retry Command.
-- `app/reconciliation/` – CSV parsing, amount/status matching, discrepancy/resolution schemas, persistence and API routes.
-- `config/billers.json` – configuration-driven biller and adapter registration.
+## Mohamed-owned documentation
 
-## New tests and strengthened tests
+- `docs/MOHAMED_PHASE2_COMPLETION.md`
+- `docs/PHASE2_FINAL_REPORT.md`
+- `docs/MOHAMED_PHASE2_STATUS.md`
+- `docs/README_mohamed.md`
+- `docs/integrations/`
+- `docs/patterns/`
+- `docs/adr/ADR-003-event-driven-notifications-reconciliation.md` (RabbitMQ target decision; broker wiring assigned to Ahmed)
+- `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md`
+- `docs/mohamed-tdd-evidence.md`
+- `docs/mohamed-phase2-prompt-log.md`
+- Phase 2 entries in `docs/prompt-log.md`
 
-- `tests/integration/` – callback and reconciliation API route tests.
-- `tests/unit/integrations/` – adapter, ElectroCo v2, Factory configuration, retry policy/Command, TopUpNet callback, TopUpNet mock-server and new-biller extensibility tests.
-- `tests/unit/notifications/` – event bus, Observer, provider delivery and retry tests.
-- `tests/unit/reconciliation/` – CSV reconciliation, persistence and resolution candidate tests.
-- `tests/unit/integrations/test_new_biller_extensibility.py` – proves a distinct adapter can be loaded through a new module and configuration entry without changing Factory selection logic.
-- `tests/integration/test_callbacks_and_reconciliation_routes.py` – includes a test proving duplicate TopUpNet callbacks publish the integration event only once; test database engines are disposed after use.
-- `tests/unit/notifications/test_notification_observer.py` – includes an SMS provider outage isolation/retry test; test database engines are disposed after use.
-- SQLite test fixture cleanup in callback, notification, reconciliation and Accounts/Wallet test files disposes test engines to avoid unclosed-connection ResourceWarnings.
+## ElectroCo v2 isolation
 
-## New and updated documentation
+See [ELECTROCO_V2_CHANGE_MANIFEST.md](integrations/ELECTROCO_V2_CHANGE_MANIFEST.md) for
+the exact v2-specific file list and the business modules that do not need v2-specific
+changes.
 
-- `docs/MOHAMED_PHASE2_STATUS.md` – implementation status, verification results and integration dependencies.
-- `docs/MOHAMED_PHASE2_COMPLETION.md` – implementation evidence, exact local results, open work and team dependencies.
-- `docs/README_mohamed.md` – module links and local Windows quick start.
-- `docs/integrations/` – provisional mock contracts, Notifications and Reconciliation documentation.
-- `docs/patterns/` – Adapter, Factory, Observer and Command notes.
-- `docs/patterns/PATTERN_FOLDER_MAPPING.md` – maps patterns to code folders and owners.
-- `docs/adr/ADR-003-event-driven-notifications-reconciliation.md` – joint ADR draft for review with Ahmed.
-- `docs/mohamed-phase2-prompt-log.md` – prompt log draft; verify tool/model/date details before final submission.
-- `docs/prompt-log.md` – Phase 2 prompt/review summaries in the required prompt-log path; exact prompt/model/date details still require author confirmation.
-- `docs/mohamed-tdd-evidence.md` – instructions and template for capturing real Red/Green/Refactor commits.
-- `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md` – maps the eight hard cases to existing tests and cross-module gaps.
+## Team-owned shared files
 
-## Not included / not claimed as complete
+The following are not claimed as Mohamed-owned deliverables and must be merged/reviewed
+with their assigned owners:
 
-- The archive intentionally excludes `.git`, `.env`, local SQLite database files, IDE state and Python/test caches. It is a source snapshot, not a Git branch or commit.
-- No Git push, Pull Request or actual TDD commit sequence was created.
-- Payment Processing still owns payment state transitions and wallet ledger finalization/release.
-- Ahmed still owns the final durable broker choice, Docker Compose wiring for all components, CI coverage enforcement/reporting, local deployment and rollback.
-- Rawan still owns Strategy, State and Chain of Responsibility implementation/documentation.
-- Production Biller/API contracts and real SMS/Push/Email credentials were not included in the source brief; documented endpoint paths, fields and mock signatures are provisional local contracts.
+- `.github/workflows/ci.yml`, `Dockerfile`, `docker-compose.yaml` – Ahmed / DevOps.
+- Accounts, Wallet and Biller Catalog modules – Moataz.
+- Payments, Fees, Commission and Fraud modules – Rawan.
+- ADR-001, ADR-002 and the architecture quality analysis – assigned team members.
+
+## Export contents and TDD Git history
+
+The single project ZIP includes the source tree and the `.git` directory. It therefore
+preserves the current branch, the three Red/Green/Refactor sequences, the commit history,
+and the configured GitHub remote. The Git history is part of the project repository itself.
+
+- Current branch: `mohamed/phase2-tdd-evidence`.
+- Remote `origin`: `https://github.com/a-ahmed11/PayLink.git`.
+- The branch has not been pushed to GitHub.
+- Commits are authored as `OpenAI Assistant`; review author information and code before
+  publishing or merging them.
+
+Useful commands after extracting the ZIP:
+
+```bash
+git status --short --branch
+git remote -v
+git log --oneline --decorate -12
+```
+
+After team review, the branch can be published with:
+
+```bash
+git push -u origin mohamed/phase2-tdd-evidence
+```
+
+The project keeps the existing tracked files and GitHub remote configuration. Generated
+coverage output and Python caches are not part of the handoff.

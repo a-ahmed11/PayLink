@@ -1,42 +1,87 @@
-# Mohamed – Start Here (PayLink Phase 2)
+# PayLink – Start Here (Mohamed Phase 2)
 
-This ZIP contains the PayLink source snapshot plus the Phase 2 completion work and evidence documents for Mohamed.
+This project folder contains the PayLink source code, Mohamed's Phase 2 changes,
+tests, documentation, and the Git repository metadata. The `.git` directory is included
+in the project ZIP, so the TDD branch and its commit history are already inside the ZIP.
+No additional Git history file is required.
 
-## What was added in this completion pass
+## Open and run the project
 
-- A real extensibility test for adding a distinct new Biller adapter through a new module and JSON configuration, without changing Factory selection logic.
-- A route-level test proving a duplicate TopUpNet callback publishes the callback event only once.
-- An Observer/Notification test proving an SMS outage does not escape the local event publisher and the notification becomes `Undelivered` after three retries.
-- SQLite test-engine cleanup to remove test ResourceWarnings.
-- Phase 2 Prompt Log summaries merged into the required `docs/prompt-log.md` location.
-- Pattern-to-folder mapping, an eight-case test matrix, TDD evidence template, and a current completion/dependency report.
+1. Extract `PayLink_Mohamed_Final.zip`.
+2. Open the extracted `PayLink` folder in Visual Studio Code.
+3. Open a terminal in that folder and run:
 
-## Latest checks
-
-```bash
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python -m pytest -q
-python -m pytest -q --cov=app --cov-report=term
-python -m compileall -q app tests
 ```
 
-Latest local result: **54 passed**, **85% overall app line coverage**, and **86% combined coverage** for Integrations, Notifications, Reconciliation and Events.
+Start the API:
 
-Ruff was not run because it is not installed in the build environment. Docker/Compose deployment was not run. Re-run the checks after team integration.
+```powershell
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
 
-## Read these documents first
+Open `http://127.0.0.1:8000/docs` for the API documentation.
+
+## Git and GitHub are preserved
+
+- Current branch: `mohamed/phase2-tdd-evidence`.
+- GitHub remote (`origin`): `https://github.com/a-ahmed11/PayLink.git`.
+- The three Red/Green/Refactor sequences and their commit history are part of this repository.
+- The branch is local in this ZIP; it has **not** been pushed to GitHub.
+- The recorded commit author is `OpenAI Assistant`; review the changes and author information
+  before publishing them as team work.
+
+Useful checks:
+
+```bash
+git status --short --branch
+git remote -v
+git log --oneline --decorate -12
+```
+
+After the team reviews the branch, publish it with:
+
+```bash
+git push -u origin mohamed/phase2-tdd-evidence
+```
+
+This command is not run automatically. It publishes the branch to the configured GitHub
+remote only when you choose to run it.
+
+## Verified in this package
+
+- Full automated test suite: **205 passed**.
+- Whole `app` package line coverage: **85%**.
+- Integrations + Notifications + Reconciliation + Events combined line coverage: **86.67%**.
+- `python -m compileall -q app tests`: passed.
+- The live ElectroCo timeout test sends `X-Mock-Delay-Ms: 12000` and verifies the adapter's
+  actual 10-second timeout raises `BillerTimeoutError`.
+- Exact GitHub Actions domain-coverage command: **79.63%**, above the configured 70% gate.
+- Ruff could not be installed in the offline environment. Docker Compose/RabbitMQ deployment was not run here.
+
+## Read the Mohamed handoff
+
+Start with `docs/README_mohamed.md`, then review:
 
 1. `docs/MOHAMED_PHASE2_COMPLETION.md`
-2. `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md`
-3. `docs/patterns/PATTERN_FOLDER_MAPPING.md`
-4. `docs/mohamed-tdd-evidence.md`
-5. `docs/prompt-log.md`
-6. `docs/adr/ADR-003-event-driven-notifications-reconciliation.md`
+2. `docs/mohamed-tdd-evidence.md`
+3. `docs/prompt-log.md`
+4. `docs/adr/ADR-003-event-driven-notifications-reconciliation.md`
+5. `docs/integrations/ELECTROCO_V2_CHANGE_MANIFEST.md`
+6. `docs/PHASE2_FINAL_REPORT.md`
 
-## Important limitations
+## Remaining team / external dependencies
 
-- This is a source ZIP, not a Git branch. It intentionally does not contain `.git`, local databases, secrets or cache files. Keep the real team's `.git` folder and use branches/Pull Requests when merging.
-- The working snapshot includes some shared-team edits in Accounts, Wallet, Biller Catalog, Fees, Docker and CI. Check `docs/MOHAMED_CHANGED_FILES.md` and coordinate with those owners before replacing files in the team repository.
-- TDD commit history is not fabricated. Three real Red/Green/Refactor sequences still need to be captured in Git.
-- Payment state changes and wallet hold/release are owned by Payment Processing and Accounts/Wallet. The tests here prove Mohamed's integration boundaries, not the whole payment lifecycle.
-- Strategy, State and Chain of Responsibility remain Rawan's patterns; they are not claimed as present in this snapshot.
-- ElectroCo v2 and other mock endpoint/authentication details are provisional where the assignment brief does not publish a complete provider contract.
+- Ahmed must review the RabbitMQ decision and implement the broker adapter/runtime wiring,
+  Compose services, health checks, durable queues, retries and dead-letter handling.
+- The current Compose file does not start all three mock billers or RabbitMQ; their commands,
+  ports and Compose environment variables are documented in `docs/README_mohamed.md`.
+- Official ElectroCo v2 field names/signature canonicalization and TopUpNet callback
+  authentication rules must be confirmed; local mock contracts are explicitly provisional.
+- Production SMS/Push/Email provider credentials were not supplied.
+- The team still owns the other ADRs, architecture quality analysis, final team report,
+  demo video and final integration review.
