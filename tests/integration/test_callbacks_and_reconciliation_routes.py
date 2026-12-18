@@ -1,5 +1,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timezone
 from threading import Barrier
 from uuid import uuid4
 
@@ -44,21 +45,24 @@ def make_test_app():
     return test_app, factory
 
 
-def seed_payment(factory, *, payment_id_status="Failed"):
+def seed_payment(factory, *, payment_id_status="Failed", created_at=None):
     db = factory()
     try:
+        unique_suffix = uuid4().hex
         user = User(
             name="Test User",
-            email="test-paylink@example.com",
-            phone="01000000000",
+            email=f"test-{unique_suffix}@example.com",
+            phone=f"01{int(unique_suffix[:9], 16) % 10**9:09d}",
         )
         db.add(user)
         db.flush()
         wallet = Wallet(user_id=user.user_id)
         db.add(wallet)
-        biller = Biller(name="ElectroCo", integration_type="REST_JSON")
-        db.add(biller)
-        db.flush()
+        biller = db.query(Biller).filter(Biller.name == "ElectroCo").first()
+        if biller is None:
+            biller = Biller(name="ElectroCo", integration_type="REST_JSON")
+            db.add(biller)
+            db.flush()
         service = BillerService(
             biller_id=biller.biller_id,
             name="Electricity",
@@ -76,6 +80,7 @@ def seed_payment(factory, *, payment_id_status="Failed"):
             status=payment_id_status,
             idempotency_key=f"seed-{uuid4().hex}",
             request_hash=uuid4().hex,
+            created_at=created_at,
         )
         db.add(payment)
         db.commit()
@@ -199,6 +204,9 @@ def test_duplicate_topupnet_callback_publishes_payment_event_only_once(monkeypat
     assert second.json()["duplicate"] is True
     assert len(published_events) == 1
     assert published_events[0][0] == "topupnet.callback.received"
+    # Event identity must remain stable so a broker redelivery can be deduplicated.
+    assert published_events[0][1]["event_id"] == "topupnet:CB-DEDUP-ONCE"
+    assert published_events[0][1]["occurred_at"].endswith("+00:00")
     test_app.state.test_engine.dispose()
 
 
@@ -249,3 +257,131 @@ def test_simultaneous_duplicate_callbacks_are_persisted_once(tmp_path):
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
         
+
+
+def test_reconciliation_publishes_persisted_report_and_mismatch_events(monkeypatch):
+    from types import SimpleNamespace
+
+    from app.models.reconciliation import ReconciliationReportRecord
+    import app.reconciliation.routes as reconciliation_module
+
+    test_app, factory = make_test_app()
+    seed_payment(factory, payment_id_status="Failed")
+    published_events = []
+
+    async def capture_publish(event_name, payload):
+        # A separate DB session proves the report is committed before publication.
+        verifier = factory()
+        try:
+            assert verifier.get(
+                ReconciliationReportRecord, payload["report_id"]
+            ) is not None
+        finally:
+            verifier.close()
+        published_events.append((event_name, dict(payload)))
+        return 1
+
+    monkeypatch.setattr(
+        reconciliation_module,
+        "event_bus",
+        SimpleNamespace(publish=capture_publish),
+        raising=False,
+    )
+
+    with TestClient(test_app) as client:
+        response = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content="payment_reference,amount,status\n1,350.00,success\n",
+            headers={"Content-Type": "text/csv"},
+        )
+
+    assert response.status_code == 200, response.text
+    assert [name for name, _ in published_events] == [
+        "reconciliation.report.created",
+        "reconciliation.mismatch.detected",
+    ]
+    report_id = response.json()["report_id"]
+    assert published_events[0][1]["event_id"] == f"reconciliation-report:{report_id}"
+    assert published_events[1][1]["event_id"] == f"reconciliation-mismatch:{report_id}"
+    assert published_events[1][1]["discrepancies"][0]["discrepancy_type"] == "STATUS_MISMATCH"
+    test_app.state.test_engine.dispose()
+
+
+def test_reconciliation_uses_system_day_and_keeps_older_unknown_payments():
+    test_app, factory = make_test_app()
+    previous_day = datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc)
+    selected_day = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
+
+    # This completed payment belongs to the previous Cairo business day and
+    # must not be reported as missing from the selected day's settlement file.
+    old_completed_id = seed_payment(
+        factory,
+        payment_id_status="Completed",
+        created_at=previous_day,
+    )
+    # Unknown payments remain eligible for later settlement resolution even
+    # when they were originally created on an earlier day.
+    old_unknown_id = seed_payment(
+        factory,
+        payment_id_status="Unknown",
+        created_at=previous_day,
+    )
+    old_unknown_missing_id = seed_payment(
+        factory,
+        payment_id_status="Unknown",
+        created_at=previous_day,
+    )
+    current_payment_id = seed_payment(
+        factory,
+        payment_id_status="Completed",
+        created_at=selected_day,
+    )
+
+    csv_body = (
+        "payment_reference,amount,status\n"
+        f"{current_payment_id},350.00,success\n"
+        f"{old_unknown_id},350.00,success\n"
+    )
+    with TestClient(test_app) as client:
+        response = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content=csv_body,
+            headers={"Content-Type": "text/csv"},
+        )
+
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert report["matched_count"] == 2
+    assert report["unmatched_count"] == 1
+    assert report["mismatch_count"] == 0
+    assert report["resolution_candidates"] == [
+        {
+            "payment_reference": str(old_unknown_id),
+            "target_status": "Completed",
+            "reason": "Settlement confirms the biller received the payment.",
+            "requires_wallet_release": False,
+        }
+    ]
+    # The older completed payment was deliberately outside this day's scope.
+    assert str(old_completed_id) not in {
+        item["payment_reference"] for item in report["discrepancies"]
+    }
+    # An older Unknown payment remains visible and flagged when this file has
+    # no row for it; absence alone must not create an automatic refund.
+    assert any(
+        item["payment_reference"] == str(old_unknown_missing_id)
+        and item["discrepancy_type"] == "PAYLINK_PAYMENT_MISSING_FROM_SETTLEMENT"
+        for item in report["discrepancies"]
+    )
+    assert str(old_unknown_missing_id) not in {
+        item["payment_reference"] for item in report["resolution_candidates"]
+    }
+    test_app.state.test_engine.dispose()
+
+
+def test_settlement_window_uses_cairo_system_timezone():
+    from app.reconciliation.routes import _settlement_window_utc
+
+    start, end = _settlement_window_utc(date(2026, 12, 14))
+    assert start == datetime(2026, 12, 13, 22, 0)
+    assert end == datetime(2026, 12, 14, 22, 0)

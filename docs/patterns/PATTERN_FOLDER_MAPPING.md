@@ -2,7 +2,7 @@
 
 This mapping reflects the patterns implemented in the current PayLink Phase 2 codebase.
 
-A pattern is marked as implemented only when its corresponding implementation exists in the repository.
+A pattern is marked as implemented only when its corresponding implementation exists in the repository. Detailed problem, code-before illustration, prompt/answer summary, critique and final-code notes are in [PATTERN_CATALOG.md](PATTERN_CATALOG.md).
 
 | Pattern | Project use | Current folder / files | Owner in Phase 2 plan | Status |
 |---|---|---|---|---|
@@ -65,4 +65,4 @@ The Command implementation encapsulates biller operations such as status queries
 - Observer and Command: `docs/patterns/OBSERVER_COMMAND.md`
 - Pattern-to-folder mapping: `docs/patterns/PATTERN_FOLDER_MAPPING.md`
 
-The repository now contains evidence of more than five design patterns across the team implementation.
+The repository contains six implemented, countable pattern implementations across the team: Adapter, Factory, Strategy, Chain of Responsibility, Observer and Command. The payment lifecycle is additionally guarded by a table-driven state machine; it is documented but is not counted as a classical GoF State pattern because it does not use separate state classes.

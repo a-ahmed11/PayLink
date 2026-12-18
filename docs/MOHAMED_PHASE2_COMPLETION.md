@@ -1,67 +1,85 @@
-# Mohamed – Phase 2 Completion Pack
+# Mohamed – Phase 2 Completion Summary
 
-Updated: 2026-12-14
+Updated: 2026-12-18
 
-This file separates work that is implemented and locally verified in this project snapshot from work that still requires the Payment Processing owner, DevOps owner, or team approval. It must not be read as a claim that the full team submission is finished.
+This document separates implemented and locally verified Mohamed-owned work from
+items that still require the team, an official provider contract, or GitHub review.
+The final source archive is not a claim that the entire team submission is finished.
 
-## Independently implemented and verified
+## Mohamed-owned implementation
 
-| Area | Evidence in this repository | Status |
+| Area | Repository evidence | Status |
 |---|---|---|
-| ElectroCo, AquaCo and TopUpNet adapters | `app/integrations/` and `tests/unit/integrations/` | Implemented; tests pass |
-| ElectroCo v2 mock change | `electroco_v2_adapter.py`, `test_electroco_v2.py` | Implemented against a provisional local contract |
-| Mock Biller servers | `app/mocks/` | Implemented |
-| TopUpNet callback authentication and duplicate receipt handling | `topupnet_callbacks.py`, callback route tests | Implemented; duplicate-event publication test added |
-| Notifications and SMS/Email retry command | `app/notifications/`, notification tests | Implemented; provider outage isolation test added |
-| Reconciliation CSV parsing, reporting and resolution candidates | `app/reconciliation/`, reconciliation tests | Implemented; Hard Case 7 test exists |
-| Adapter, Factory, Observer and Command documentation | `docs/patterns/` | Documented; Observer is shared with Ahmed |
-| Prompt log | `docs/prompt-log.md` | Phase 2 summaries merged; exact prompt text and dates must be checked by the author |
-| Add-new-biller extensibility | `test_new_biller_extensibility.py` | New independent adapter/configuration test added |
+| ElectroCo, AquaCo and TopUpNet adapters | `app/integrations/`, `tests/unit/integrations/` | Implemented and locally tested against the included mock contracts. |
+| ElectroCo API v2 change request | `app/integrations/electroco_v2_adapter.py`, `app/mocks/electroco.py`, `tests/unit/integrations/test_electroco_v2.py` | Implemented: isolated field map, Decimal EGP-to-piaster conversion and signed requests. Exact provider field names/signature rules are provisional because the brief does not publish them. |
+| Mock biller servers | `app/mocks/` | Implemented for ElectroCo, AquaCo and TopUpNet. |
+| TopUpNet callback ingestion | `app/integrations/topupnet_callbacks.py`, `app/models/integration.py` | Implemented: HMAC verification, persisted receipt, duplicate count, late/final-state guard, stable event ID. Authentication details are a provisional local contract. |
+| Notifications | `app/notifications/`, `app/models/notifications.py` | Implemented: SMS/Push/Email provider abstraction, templates, persistence, SMS/Email retries, Observer and Command. |
+| Notification idempotency | `app/notifications/service.py`, `app/main.py`, notification tests | Added in this completion pass: same event/channel is not sent twice; a unique index also handles concurrent duplicate delivery. |
+| Reconciliation | `app/reconciliation/`, `app/models/reconciliation.py` | Implemented: Decimal-safe CSV parsing, status/amount matching, report/discrepancy persistence and resolution candidates. Daily comparison uses the Cairo system-day window, retains older `Unknown` payments for later resolution, and includes older references explicitly present in a settlement file. |
+| Reconciliation events | `app/reconciliation/routes.py`, integration tests | Added in this completion pass: publish report-created and mismatch-detected events after report persistence. No payment state or wallet ledger is changed here. |
+| Event contracts | `app/events/bus.py`, integration callbacks and Reconciliation route | Implemented local in-process event bus plus stable event envelopes for TopUpNet and Reconciliation. |
+| Design pattern docs | `docs/patterns/` | Detailed catalogue covers Adapter, Factory, Strategy, Chain of Responsibility, Observer and Command; the table-driven payment state machine is described accurately and not counted as a classical State class implementation. |
+| Prompt log | `docs/prompt-log.md` | Contains six earlier Phase 2 summaries plus four completion-pass entries. Model label normalized to ChatGPT (GPT-6); rejected/fixed suggestions and engineering critiques are recorded. |
+| Hard-case map | `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md` | Maps all eight required hard cases to automated evidence and states cross-team boundaries. |
 
-## Latest local verification
+## Local verification on 2026-12-18
 
-Commands run from the repository root:
+| Check | Result |
+|---|---:|
+| Full automated test suite | **205 passed** |
+| Whole `app` package line coverage | **85%** |
+| Integrations + Notifications + Reconciliation + Events combined line coverage | **86.67%** |
+| CI domain-logic coverage gate | **79.63%**; passed the configured 70% threshold using the exact workflow coverage command. |
+| Real ElectroCo timeout test (`X-Mock-Delay-Ms: 12000`, adapter timeout `10.0s`) | Passed; raised `BillerTimeoutError` at the real client timeout. |
+| `python -m compileall -q app tests` | Passed |
+| Ruff lint | Not run: the package was unavailable in this offline environment. |
+| Docker Compose / broker deployment | Not run in this environment; final stack integration is Ahmed/team scope |
+
+Commands:
 
 ```bash
 python -m pytest -q
-python -m pytest -q --cov=app --cov-report=term
-python -m coverage report --include='app/integrations/*,app/notifications/*,app/reconciliation/*,app/events/*'
+python -m pytest -q --cov=app --cov-report=term-missing
+python -m pytest -q --cov=app.integrations --cov=app.notifications --cov=app.reconciliation --cov=app.events --cov-report=term
+python -m pytest -q --cov=app.accounts.service --cov=app.billers.service --cov=app.fees.service --cov=app.payments.service --cov=app.payments.status --cov=app.payments.validation --cov=app.wallet.service --cov=app.reconciliation.service --cov-report=term --cov-fail-under=70
+python -m compileall -q app tests
 ```
 
-Latest result:
+## Items not honestly markable as complete yet
 
-- 54 tests passed.
-- Overall `app` line coverage: 85%.
-- Combined Integrations, Notifications, Reconciliation and Events coverage: 86%.
-- The latest test run completed without the SQLite ResourceWarnings reported in the previous snapshot.
-- Ruff is configured for CI but was not run in this environment because the `ruff` executable is not installed.
+1. **Git TDD history:** three real Red/Green/Refactor sequences are present on branch `mohamed/phase2-tdd-evidence`; commit hashes and observed Red failures are recorded in `docs/mohamed-tdd-evidence.md`. The branch and `.git` metadata are included in the project ZIP. The branch has not been pushed; review it and request team PR review before publishing.
+2. **Final broker and Compose wiring:** ADR-003 selects RabbitMQ as the production target and retains `AsyncEventBus` for local tests. RabbitMQ adapter/runtime wiring, durable queues, retry/dead-letter configuration and Compose mock services remain Ahmed's deployment tasks. The current Compose file does not start all three mock billers or RabbitMQ.
+3. **Official provider contracts:** ElectroCo v2 field names/signing canonicalization and TopUpNet callback authentication are provisional mock contracts until confirmed by the instructor/team. Real provider credentials are not supplied.
+4. **Real notification providers:** SMS/Push/Email integrations use deterministic local mock providers; production credentials and provider approval are not in the upload.
+5. **Team-wide architecture deliverables:** ADR-003 now records RabbitMQ as the production target, with broker deployment assigned to Ahmed. ADR-001, ADR-002 and the one-page performance/availability/modifiability analysis still need the assigned owners' review and completion.
+6. **Submission deliverables:** the team still needs the final 15-page report, eight-minute demo video, final Git tag and a clean team-branch run.
 
-These are local test results. CI must still publish and enforce the coverage result.
+## Final-report insert – ElectroCo API v2 change impact
 
-## Remaining independent actions for Mohamed
+The ElectroCo v2 Change Request is isolated to the integration boundary. The v2-specific
+files listed in `docs/integrations/ELECTROCO_V2_CHANGE_MANIFEST.md` are:
 
-1. Review and confirm each Phase 2 Prompt Log entry in `docs/prompt-log.md`. The added entries are summaries, not guaranteed verbatim copies of the original chat prompts.
-2. Add real Red–Green–Refactor evidence for at least three features. The checklist and evidence table are in `docs/mohamed-tdd-evidence.md`. No historical commits have been fabricated.
-3. Review the Adapter/Factory/Observer/Command folder mapping in `docs/patterns/PATTERN_FOLDER_MAPPING.md` and keep the mapping synchronized with the final code.
-4. Confirm the official ElectroCo v2 field names, piaster conversion convention, signing canonicalization and secret provisioning with the instructor/team. Current details are a provisional mock contract because the brief does not specify them.
-5. Confirm the TopUpNet callback authentication contract and the agreed meaning of retry times with the team.
+- `app/integrations/electroco_v2_adapter.py`
+- `app/integrations/container.py`
+- `config/billers.json`
+- `app/mocks/electroco.py`
+- `.env.example`
+- `tests/unit/integrations/test_electroco_v2.py`
+- `docs/integrations/BILLER_MOCK_CONTRACT.md`
 
-## Work that cannot be completed independently from this module snapshot
+The v2 change did **not** require v2-specific changes to `app/payments/`, `app/wallet/`,
+`app/accounts/`, `app/billers/`, `app/fees/`, `app/notifications/` or
+`app/reconciliation/`. These modules continue to use the normalized biller adapter
+contract; the adapter version is selected in the integration composition root. This
+statement refers specifically to the ElectroCo v2 change, not to unrelated Phase 2 work
+owned by other team members.
 
-| Dependency | Owner / partner | Why it remains open |
-|---|---|---|
-| Timeout → Payment `Unknown` while wallet funds stay held | Rawan + Moataz | Biller Integration raises a distinct timeout; only Payment Processing and Wallet can prove the state and hold behavior together. |
-| AquaCo failure → Payment `Failed`, hold released, SMS sent | Rawan + Moataz + Mohamed | Adapter maps the provider refusal; payment state, wallet release and outcome event are owned outside this module. |
-| Payment completes despite SMS outage | Rawan + Ahmed + Mohamed | Notification delivery failure is isolated and tested; the complete payment transaction and final broker/deployment behavior require the payment publisher and team architecture. |
-| TopUpNet callback changes Payment state exactly once | Rawan + Mohamed | Callback is authenticated, persisted and deduplicated, and only the first valid callback publishes an event. Payment Processing must consume it and perform the State/Wallet transition. |
-| Durable broker, Compose deployment, health check and rollback | Ahmed + Mohamed | The current event bus is in-process; the final broker and full Compose/CI/CD integration are DevOps/team work. |
-| Final ADR-003 approval | Ahmed + Mohamed | ADR-003 is a joint proposal and needs the team's broker and deployment decision. |
-| Strategy, State and Chain of Responsibility patterns | Rawan | Their implementation and pattern notes belong to Fees, Payment Processing and Fraud Checks. They are not claimed as Mohamed's implementation. |
+## Ownership boundary
 
-## Important scope boundary
-
-The assignment brief specifies three live billers and says the NetCo batch integration is optional. The current implementation provides ElectroCo, AquaCo and TopUpNet mocks. Real third-party credentials and complete provider API contracts were not supplied. Any field names, endpoints or signatures added for local mocks are clearly provisional and must be replaced/confirmed when the official contract is provided.
-
-## Repository merge note
-
-This ZIP is a clean source snapshot, not a Git branch. The source working copy already contains edits across shared Accounts, Wallet, Biller Catalog, Fees, Docker and CI files as well as Mohamed-owned files. Review the change manifest and each file owner before copying changes into the team's live repository. Keep the team's `.git` directory and commit changes through the agreed branch/PR process.
+Mohamed owns Biller Integration, local mocks, callback intake, Notifications, Reconciliation,
+the integration-side Observer/Command code, and the corresponding evidence. Rawan owns
+Payment Processing, fee/fraud patterns and applying payment/wallet transitions. Moataz
+owns Accounts/Wallet and Biller Catalog. Ahmed owns DevOps, final broker/Compose/CI/CD,
+local deployment, health check and rollback. Shared event contracts and final integration
+must be reviewed together.
