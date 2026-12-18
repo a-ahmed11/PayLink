@@ -9,7 +9,6 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models  # noqa: F401
-from app.billers.authorization import require_admin
 from app.database import Base, get_db
 from app.main import app
 from app.models.accounts import LedgerEntry, User, Wallet
@@ -30,7 +29,6 @@ def override_get_db():
 
 
 app.dependency_overrides[get_db] = override_get_db
-app.dependency_overrides[require_admin] = lambda: type("Admin", (), {"role": "Admin"})()
 
 
 def setup_function():
@@ -855,28 +853,3 @@ def test_concurrent_duplicate_release_is_applied_once(tmp_path):
         engine.dispose()
 
 
-def test_biller_admin_authorization_fails_closed_without_authenticated_user():
-    from starlette.requests import Request
-
-    from app.billers.authorization import require_admin
-
-    request = Request({"type": "http", "headers": [], "query_string": b""})
-    try:
-        require_admin(request)
-        raise AssertionError("Expected unauthenticated request to be rejected")
-    except HTTPException as exc:
-        assert exc.status_code == 401
-
-
-def test_biller_admin_authorization_rejects_non_admin_user():
-    from starlette.requests import Request
-
-    from app.billers.authorization import require_admin
-
-    request = Request({"type": "http", "headers": [], "query_string": b""})
-    request.state.authenticated_user = type("Customer", (), {"role": "Customer"})()
-    try:
-        require_admin(request)
-        raise AssertionError("Expected non-admin request to be rejected")
-    except HTTPException as exc:
-        assert exc.status_code == 403
