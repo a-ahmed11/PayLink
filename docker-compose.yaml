@@ -1,13 +1,89 @@
 services:
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    hostname: paylink-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+
+  electroco:
+    image: paylink-electroco:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: app/mocks/Dockerfile.electroco
+    ports:
+      - "8101:8101"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8101/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  aquaco:
+    image: paylink-aquaco:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: app/mocks/Dockerfile.aquaco
+    ports:
+      - "8102:8102"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8102/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  topupnet:
+    image: paylink-topupnet:${IMAGE_TAG:-local}
+    build:
+      context: .
+      dockerfile: app/mocks/Dockerfile.topupnet
+    ports:
+      - "8103:8103"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8103/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   web:
+    image: paylink-web:${IMAGE_TAG:-local}
     build: .
     ports:
       - "8081:8080"
+    environment:
+      DATABASE_URL: sqlite:////app/data/paylink.db
+      EVENT_BUS_BACKEND: rabbitmq
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      ELECTROCO_BASE_URL: http://electroco:8101
+      AQUACO_BASE_URL: http://aquaco:8102
+      TOPUPNET_BASE_URL: http://topupnet:8103
+      ELECTROCO_API_VERSION: ${ELECTROCO_API_VERSION:-v1}
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:-local-topupnet-secret}
+      ELECTROCO_V2_SIGNING_SECRET: ${ELECTROCO_V2_SIGNING_SECRET:-local-electroco-v2-secret}
     volumes:
-      - ./paylink.db:/app/paylink.db
+      - ./data:/app/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      electroco:
+        condition: service_healthy
+      aquaco:
+        condition: service_healthy
+      topupnet:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 10s
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  rabbitmq_data:

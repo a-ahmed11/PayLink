@@ -7,4 +7,6 @@ pytest
 httpx
 pytest-cov
 tzdata
+alembic>=1.13,<2.0
+aio-pika>=9.4,<10.0
 
