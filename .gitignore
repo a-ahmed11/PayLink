@@ -1,24 +1,25 @@
-# Environment variables
+# Environment and secrets
 .env
 
-# Python cache
+# Python
 __pycache__/
 *.py[cod]
-
-# Virtual environment
-venv/
 .venv/
+venv/
 
-# Testing
+# Test and coverage output
 .pytest_cache/
+.coverage
+htmlcov/
 
-# IDE
+# IDE and OS
 .vscode/
-
-# System files
+.idea/
 .DS_Store
 Thumbs.db
 
-# Local SQLite database (never commit real or test customer data)
+# Local database and deployment state
 paylink.db
 *.sqlite3
+data/
+.deployment-images.previous.json

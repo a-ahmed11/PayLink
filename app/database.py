@@ -1,24 +1,44 @@
+
 """Shared SQLite SQLAlchemy configuration."""
 
+import os
+
+from dotenv import load_dotenv
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = "sqlite:///./paylink.db"
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={"check_same_thread": False},
+# Load environment variables from .env
+load_dotenv()
+
+DATABASE_URL = os.getenv(
+    "DATABASE_URL",
+    "sqlite:///./paylink.db"
 )
 
+_engine_options = {"pool_pre_ping": True}
 
-# SQLite does not enforce foreign keys unless this is enabled per connection.
-@event.listens_for(engine, "connect")
-def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
-    cursor = dbapi_connection.cursor()
-    cursor.execute("PRAGMA foreign_keys=ON")
-    cursor.close()
+if DATABASE_URL.startswith("sqlite"):
+    _engine_options["connect_args"] = {"check_same_thread": False}
+
+engine = create_engine(DATABASE_URL, **_engine_options)
 
 
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+# Enable foreign key constraints for SQLite
+if DATABASE_URL.startswith("sqlite"):
+
+    @event.listens_for(engine, "connect")
+    def enable_sqlite_foreign_keys(dbapi_connection, connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
+SessionLocal = sessionmaker(
+    autocommit=False,
+    autoflush=False,
+    bind=engine
+)
+
 Base = declarative_base()
 
 
