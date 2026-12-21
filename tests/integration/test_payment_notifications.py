@@ -244,3 +244,129 @@ def test_sms_failure_does_not_reverse_successful_payment(
     assert email_record.status == "Delivered"
 
     assert notification_integration["event_bus"].last_errors == []
+
+
+def test_aquaco_decline_releases_funds_and_sms_contains_biller_reason(
+    db_session,
+    notification_integration,
+    monkeypatch,
+):
+    import httpx
+
+    from app.integrations.aquaco_adapter import AquaCoAdapter
+    from app.mocks import aquaco
+    from app.models.catalog import Biller, BillerService, RequiredField
+
+    monkeypatch.setenv("AQUACO_MOCK_DELAY_SECONDS", "0")
+    aquaco.reset_mock_state()
+    user, wallet = create_funded_wallet(db_session, "AQUACO-FAILURE-E2E")
+    biller = Biller(name="AquaCo", integration_type="SOAP_XML")
+    db_session.add(biller)
+    db_session.flush()
+    service = BillerService(
+        biller_id=biller.biller_id,
+        name="Water",
+        service_type="water",
+    )
+    db_session.add(service)
+    db_session.flush()
+    db_session.add(
+        RequiredField(
+            service_id=service.service_id,
+            name="account_number",
+            label="Account Number",
+            data_type="string",
+            is_required=True,
+        )
+    )
+    db_session.commit()
+
+    async def run_payment():
+        transport = httpx.ASGITransport(app=aquaco.app)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://aquaco"
+        ) as client:
+            adapter = AquaCoAdapter("http://aquaco", client=client)
+
+            class Factory:
+                def create(self, biller_name):
+                    assert biller_name == "AquaCo"
+                    return adapter
+
+            monkeypatch.setattr(
+                "app.payments.service.get_biller_factory", lambda: Factory()
+            )
+            return await process_payment(
+                db=db_session,
+                user_id=user.user_id,
+                wallet_id=wallet.wallet_id,
+                service_id=service.service_id,
+                amount=Decimal("150.00"),
+                fee=Decimal("0.00"),
+                total_amount=Decimal("150.00"),
+                idempotency_key="aquaco-failure-e2e-001",
+                customer_fields={"account_number": "AQC-OVERPAY"},
+            )
+
+    payment = asyncio.run(run_payment())
+    assert payment.status == PaymentStatus.REFUNDED.value
+    wallet_balances = balances(db_session, wallet.wallet_id)
+    assert wallet_balances["available"] == Decimal("1000.00")
+    assert wallet_balances["held"] == Decimal("0.00")
+
+    sms_record = (
+        db_session.query(NotificationRecord)
+        .filter_by(payment_reference=str(payment.payment_id), channel="sms")
+        .one()
+    )
+    assert sms_record.status == "Delivered"
+    assert "exceeds the outstanding bill amount" in sms_record.message
+
+
+def test_electroco_timeout_keeps_funds_held_and_notifies_customer(
+    db_session,
+    sample_service,
+    notification_integration,
+    monkeypatch,
+):
+    from app.integrations.base_adapter import BillerTimeoutError
+
+    user, wallet = create_funded_wallet(db_session, "NOTIFICATION-TIMEOUT-E2E")
+
+    class TimeoutAdapter:
+        async def pay(self, request):
+            raise BillerTimeoutError("ElectroCo request timed out")
+
+    class Factory:
+        def create(self, biller_name):
+            return TimeoutAdapter()
+
+    monkeypatch.setattr(
+        "app.payments.service.get_biller_factory", lambda: Factory()
+    )
+    payment = asyncio.run(
+        process_payment(
+            db=db_session,
+            user_id=user.user_id,
+            wallet_id=wallet.wallet_id,
+            service_id=sample_service.service_id,
+            amount=Decimal("100.00"),
+            fee=Decimal("5.00"),
+            total_amount=Decimal("105.00"),
+            idempotency_key="notification-timeout-e2e-001",
+            customer_fields={"meter_number": "123456789"},
+        )
+    )
+
+    assert payment.status == PaymentStatus.UNKNOWN.value
+    wallet_balances = balances(db_session, wallet.wallet_id)
+    assert wallet_balances["available"] == Decimal("895.00")
+    assert wallet_balances["held"] == Decimal("105.00")
+    sms_record = (
+        db_session.query(NotificationRecord)
+        .filter_by(payment_reference=str(payment.payment_id), channel="sms")
+        .one()
+    )
+    assert sms_record.status == "Delivered"
+    assert "still being processed" in sms_record.message
+    assert "remain on hold" in sms_record.message

@@ -1,9 +1,15 @@
 """AquaCo SOAP-style XML mock server."""
 
+import asyncio
+import os
+import random
 from decimal import Decimal, InvalidOperation
 from xml.etree import ElementTree as ET
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response
+
+load_dotenv()
 
 app = FastAPI(title="AquaCo Mock", version="1.0.0")
 _payments: dict[str, dict[str, str]] = {}
@@ -49,6 +55,14 @@ def health():
 @app.post("/soap")
 async def soap_endpoint(request: Request):
     operation, values = _values(await request.body())
+    configured_delay = os.getenv("AQUACO_MOCK_DELAY_SECONDS")
+    delay_seconds = (
+        max(0.0, min(float(configured_delay), 4.0))
+        if configured_delay is not None
+        else random.uniform(2.0, 4.0)
+    )
+    if delay_seconds:
+        await asyncio.sleep(delay_seconds)
     if operation == "InquiryRequest":
         account = values.get("AccountNumber", "")
         if not account:

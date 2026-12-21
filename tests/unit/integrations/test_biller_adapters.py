@@ -10,6 +10,7 @@ from app.integrations.base_adapter import (
     BillerOperationNotSupportedError,
     BillerProtocolError,
     BillerTimeoutError,
+    BillerValidationError,
 )
 from app.integrations.electroco_adapter import ElectroCoAdapter
 from app.integrations.topupnet_adapter import TopUpNetAdapter
@@ -55,7 +56,8 @@ def test_electroco_timeout_is_not_treated_as_failure():
     asyncio.run(run())
 
 
-def test_aquaco_adapter_xml_inquiry_payment_and_overpayment_mapping():
+def test_aquaco_adapter_xml_inquiry_payment_and_overpayment_mapping(monkeypatch):
+    monkeypatch.setenv("AQUACO_MOCK_DELAY_SECONDS", "0")
     async def run():
         aquaco.reset_mock_state()
         transport = httpx.ASGITransport(app=aquaco.app)
@@ -117,3 +119,18 @@ def test_topupnet_inquiry_is_explicitly_unsupported():
 def test_aquaco_unknown_error_code_is_not_misclassified_as_confirmed_failure():
     with pytest.raises(BillerProtocolError, match="Unknown AquaCo response code"):
         AquaCoAdapter._status("UNRECOGNIZED_PROVIDER_CODE")
+
+
+def test_adapters_raise_the_shared_validation_exception():
+    async def run():
+        electroco = ElectroCoAdapter("http://electroco")
+        aquaco = AquaCoAdapter("http://aquaco")
+        topupnet = TopUpNetAdapter("http://topupnet")
+        with pytest.raises(BillerValidationError):
+            await electroco.pay({"payment_reference": "", "meter_number": "M1", "amount": 1})
+        with pytest.raises(BillerValidationError):
+            await aquaco.pay({"payment_reference": "P1", "account_number": "", "amount": 1})
+        with pytest.raises(BillerValidationError):
+            await topupnet.pay({"payment_reference": "P1", "phone_number": "", "amount": 1})
+
+    asyncio.run(run())

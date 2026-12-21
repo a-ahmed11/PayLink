@@ -17,7 +17,7 @@ from app.integrations.topupnet_callbacks import (
     sign_callback,
 )
 from app.integrations.topupnet_callbacks import router as callback_router
-from app.models.accounts import User, Wallet
+from app.models.accounts import LedgerEntry, User, Wallet
 from app.models.catalog import Biller, BillerService
 from app.models.payment import Payment
 from app.reconciliation.routes import router as reconciliation_router
@@ -387,3 +387,106 @@ def test_settlement_window_uses_cairo_system_timezone():
     start, end = _settlement_window_utc(date(2026, 12, 14))
     assert start == datetime(2026, 12, 13, 22, 0)
     assert end == datetime(2026, 12, 14, 22, 0)
+
+
+def test_reuploading_same_settlement_file_returns_existing_report():
+    test_app, factory = make_test_app()
+    seed_payment(factory, payment_id_status="Completed")
+    csv_body = "payment_reference,amount,status\n1,350.00,success\n"
+    with TestClient(test_app) as client:
+        first = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content=csv_body,
+            headers={"Content-Type": "text/csv"},
+        )
+        second = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content=csv_body,
+            headers={"Content-Type": "text/csv"},
+        )
+    assert first.status_code == 200, first.text
+    assert second.status_code == 200, second.text
+    assert first.json()["report_id"] == second.json()["report_id"]
+    assert first.json()["duplicate_upload"] is False
+    assert second.json()["duplicate_upload"] is True
+    verifier = factory()
+    try:
+        from app.models.reconciliation import ReconciliationReportRecord
+
+        assert verifier.query(ReconciliationReportRecord).count() == 1
+    finally:
+        verifier.close()
+        test_app.state.test_engine.dispose()
+
+
+def test_unknown_payment_resolution_updates_payment_wallet_and_applied_flag():
+    test_app, factory = make_test_app()
+    payment_id = seed_payment(factory, payment_id_status="Unknown")
+    setup = factory()
+    try:
+        payment = setup.get(Payment, payment_id)
+        setup.add_all(
+            [
+                LedgerEntry(
+                    wallet_id=payment.wallet_id,
+                    entry_type="Hold",
+                    bucket="available",
+                    direction="debit",
+                    amount="352.50",
+                    reason="Funds held for payment",
+                    reference=str(payment_id),
+                ),
+                LedgerEntry(
+                    wallet_id=payment.wallet_id,
+                    entry_type="Hold",
+                    bucket="held",
+                    direction="credit",
+                    amount="352.50",
+                    reason="Funds held for payment",
+                    reference=str(payment_id),
+                ),
+            ]
+        )
+        setup.commit()
+    finally:
+        setup.close()
+
+    csv_body = (
+        "payment_reference,amount,status\n"
+        f"{payment_id},350.00,failed\n"
+    )
+    with TestClient(test_app) as client:
+        uploaded = client.post(
+            "/reconciliation/ElectroCo?settlement_date=2026-12-14",
+            content=csv_body,
+            headers={"Content-Type": "text/csv"},
+        )
+        assert uploaded.status_code == 200, uploaded.text
+        report_id = uploaded.json()["report_id"]
+        report = client.get(f"/reconciliation/reports/{report_id}")
+        resolution_id = report.json()["resolution_candidates"][0]["resolution_id"]
+        applied = client.post(
+            f"/reconciliation/reports/{report_id}/resolutions/{resolution_id}/apply",
+            json={"confirmed": True},
+        )
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["applied"] is True
+    assert applied.json()["payment_status"] == "Refunded"
+
+    verifier = factory()
+    try:
+        payment = verifier.get(Payment, payment_id)
+        from app.models.reconciliation import ReconciliationResolutionRecord
+
+        resolution = verifier.get(ReconciliationResolutionRecord, resolution_id)
+        ledger = (
+            verifier.query(LedgerEntry)
+            .filter_by(wallet_id=payment.wallet_id, reference=str(payment_id))
+            .all()
+        )
+        assert payment.status == "Refunded"
+        assert resolution.applied is True
+        assert any(item.entry_type == "Release" for item in ledger)
+    finally:
+        verifier.close()
+        test_app.state.test_engine.dispose()

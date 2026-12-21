@@ -107,3 +107,43 @@ def test_topupnet_mock_delivers_signed_callback(monkeypatch):
     assert captured["url"].endswith("/integrations/callbacks/topupnet")
     assert captured["headers"]["X-TopUpNet-Signature"] == expected_signature
     assert callback_payload["payment_reference"] == "PAY-103"
+
+
+def test_topupnet_mock_sends_callback_automatically_after_submit(monkeypatch):
+    from app.mocks import topupnet
+
+    delivered = []
+
+    async def capture_callback(callback_url, payload, secret):
+        delivered.append((callback_url, dict(payload), secret))
+        return {"accepted": True}
+
+    monkeypatch.setenv(
+        "TOPUPNET_MOCK_CALLBACK_URL",
+        "http://paylink.test/integrations/callbacks/topupnet",
+    )
+    monkeypatch.setenv("TOPUPNET_CALLBACK_SECRET", "test-secret")
+    monkeypatch.setenv("TOPUPNET_MOCK_AUTO_CALLBACK_DELAY_SECONDS", "0")
+    monkeypatch.setenv("TOPUPNET_MOCK_AUTO_CALLBACK_STATUS", "failed")
+    monkeypatch.setattr(topupnet, "_post_callback", capture_callback)
+    topupnet.reset_mock_state()
+
+    with TestClient(topupnet.app) as client:
+        response = client.post(
+            "/topups",
+            json={
+                "payment_reference": "AUTO-CB-1",
+                "phone_number": "01000000000",
+                "amount": "50.00",
+            },
+        )
+        current = client.get("/topups/AUTO-CB-1")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "accepted"
+    assert current.json()["status"] == "failed"
+    assert len(delivered) == 1
+    assert delivered[0][0] == "http://paylink.test/integrations/callbacks/topupnet"
+    assert delivered[0][1]["callback_id"] == "CB-AUTO-CB-1"
+    assert delivered[0][1]["status"] == "failed"
+    assert delivered[0][2] == "test-secret"

@@ -198,9 +198,14 @@ class NotificationService:
             .all()
         )
         result = {"attempted": 0, "delivered": 0, "undelivered": 0}
+        # Import locally to keep the Command -> Service dependency one-way at
+        # module import time while ensuring the worker uses the real command.
+        from app.notifications.commands import RetryNotificationCommand
+
         for record in records:
             result["attempted"] += 1
-            if await self.retry_notification(record.notification_id):
+            command = RetryNotificationCommand(self, record.notification_id)
+            if await command.execute():
                 result["delivered"] += 1
             elif record.status == "Undelivered":
                 result["undelivered"] += 1

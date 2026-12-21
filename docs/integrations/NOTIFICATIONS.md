@@ -18,7 +18,9 @@ Implements the PayLink notification responsibilities in US-22 and US-23:
 - `app/notifications/service.py`: record creation, delivery and retry policy.
 - `app/notifications/observer.py`: Observer subscriber for payment outcome events.
 - `app/notifications/commands.py`: `RetryNotificationCommand` (Command Pattern).
-- `app/notifications/bootstrap.py`: wires local mock providers into the in-process event bus.
+- `app/notifications/bootstrap.py`: wires local mock providers and reads `MOCK_SMS_FAIL=1`.
+- `app/notifications/retry_worker.py`: application-lifecycle worker that scans failed notifications.
+- `app/main.py`: starts the worker at startup and cancels it at shutdown.
 - `app/models/notifications.py`: SQLAlchemy persistence for notification delivery records.
 
 ## Event contract
@@ -31,13 +33,24 @@ Publish one of `payment.completed`, `payment.failed`, or `payment.unknown` with 
 - `email` when email delivery is required
 - `amount` and `reason` where relevant
 
-The event publisher must not await a real provider call as part of committing the payment. The local event bus catches subscriber exceptions; the final deployment should move durable events to the team-selected broker or service split.
+The event publisher must not await a real provider call as part of committing the payment. The in-process bus catches subscriber exceptions. Compose can use RabbitMQ, but its consumer currently catches/logs handler exceptions and the delivery path has no configured retry queue or DLQ; see ADR-003. Do not treat broker mode as a complete recovery guarantee.
 
 ## Retry semantics
 
-The first send is the initial attempt. `retry_count` starts at zero. Each call to `RetryNotificationCommand.execute()` consumes one of the three allowed retries. Successful delivery stops further attempts. A third failed retry changes the record to `Undelivered`.
+The first send is the initial attempt. `retry_count` starts at zero. Each call to
+`RetryNotificationCommand.execute()` consumes one of the three allowed retries. Successful
+delivery stops further attempts. A third failed retry changes the record to `Undelivered`.
 
-The brief defines the retry count but not retry intervals. The worker/scheduler that invokes the retry command must agree its schedule with the DevOps owner.
+`notification_retry_loop` runs while the FastAPI application is alive and polls every five
+seconds by default. It creates a database session for each pass and closes it afterward.
+The loop is cancelled and awaited during application shutdown. The five-second interval is
+a local implementation choice; it is not specified by the assignment brief.
+
+For a reproducible failure test, set `MOCK_SMS_FAIL=1` before starting the process. The
+bootstrap reads this value at import/startup and configures the mock SMS provider to fail
+all sends. The initial send plus three automatic retries should leave the SMS record as
+`Undelivered`. Set `MOCK_SMS_FAIL=0` to restore successful mock sends. This flag does not
+connect to or simulate a real SMS vendor.
 
 ## Event idempotency
 

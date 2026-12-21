@@ -8,6 +8,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
@@ -19,10 +20,20 @@ from app.database import Base
 
 class ReconciliationReportRecord(Base):
     __tablename__ = "reconciliation_reports"
+    __table_args__ = (
+        Index(
+            "uq_reconciliation_report_source",
+            "biller_name",
+            "settlement_date",
+            "source_hash",
+            unique=True,
+        ),
+    )
 
     report_id = Column(Integer, primary_key=True, index=True)
     biller_name = Column(String(80), nullable=False, index=True)
     settlement_date = Column(Date, nullable=False)
+    source_hash = Column(String(64), nullable=True)
     total_entries = Column(Integer, nullable=False, default=0)
     matched_count = Column(Integer, nullable=False, default=0)
     mismatch_count = Column(Integer, nullable=False, default=0)

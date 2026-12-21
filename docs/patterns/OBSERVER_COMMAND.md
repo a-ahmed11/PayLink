@@ -8,7 +8,7 @@
 
 **AI implementation prompt:** "Implement an Observer-style event bus so payment outcome events can notify a separate notification module. Subscriber/provider failures must not reverse or block the payment result. Keep the event payload explicit and test subscribers independently."
 
-**Critique / corrections:** Direct provider calls inside Payment Processing were avoided. The local in-process bus is a development bridge, not a durable broker. Final Phase 2 deployment must integrate the team-selected message broker or an equivalent service split. Event consumers must be idempotent if broker delivery is at-least-once.
+**Critique / corrections:** Direct provider calls inside Payment Processing were avoided. The local in-process bus is a development bridge, not a durable broker. Final Phase 2 deployment must integrate the team-selected message broker or an equivalent service split. Event consumers must be idempotent for duplicate delivery. At-least-once behavior is a deployment guarantee that must be implemented and verified; the current RabbitMQ limitations are listed in ADR-003.
 
 **Final code:** `app/events/bus.py`, `app/notifications/observer.py`, `app/notifications/bootstrap.py`.
 

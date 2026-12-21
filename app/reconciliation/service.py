@@ -6,6 +6,7 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from typing import Sequence
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.payment import Payment
@@ -118,6 +119,7 @@ class ReconciliationService:
             "paid": "Completed",
             "completed": "Completed",
             "failed": "Failed",
+            "refunded": "Failed",
             "rejected": "Failed",
             "not_received": "Failed",
             "no_payment": "Failed",
@@ -128,6 +130,18 @@ class ReconciliationService:
         if normalized not in mapping:
             raise SettlementFileError(f"Unsupported settlement status: {status}")
         return mapping[normalized]
+
+    @staticmethod
+    def _normalize_paylink_status(status: str) -> str:
+        """Compare equivalent final outcomes without rewriting stored states."""
+        normalized = status.strip().casefold()
+        if normalized in {"failed", "refunded"}:
+            return "Failed"
+        if normalized == "completed":
+            return "Completed"
+        if normalized == "unknown":
+            return "Unknown"
+        return status
 
     def reconcile(
         self,
@@ -212,7 +226,7 @@ class ReconciliationService:
                     )
                 )
                 matched_count += 1
-            elif payment.status == biller_status:
+            elif self._normalize_paylink_status(payment.status) == biller_status:
                 matched_count += 1
             else:
                 mismatch_count += 1
@@ -228,8 +242,15 @@ class ReconciliationService:
                     )
                 )
 
+        # These states have not reached the biller yet (or were rejected
+        # before funds/payment submission), so their absence from settlement is
+        # expected and must not inflate unmatched counts.
+        pre_biller_statuses = {"Initiated", "FundsHeld", "Rejected"}
         for payment in payments:
-            if payment.payment_reference not in seen:
+            if (
+                payment.payment_reference not in seen
+                and payment.status not in pre_biller_statuses
+            ):
                 unmatched_count += 1
                 discrepancies.append(
                     Discrepancy(
@@ -255,7 +276,37 @@ class ReconciliationService:
         )
 
     @staticmethod
-    def persist_report(db: Session, report: ReconciliationReport) -> int:
+    def persist_report(
+        db: Session,
+        report: ReconciliationReport,
+        source_hash: str | None = None,
+    ) -> int:
+        """Persist a report once per biller/day/source-file fingerprint."""
+        report_id, _created = ReconciliationService.persist_report_idempotently(
+            db, report, source_hash=source_hash
+        )
+        return report_id
+
+    @staticmethod
+    def persist_report_idempotently(
+        db: Session,
+        report: ReconciliationReport,
+        *,
+        source_hash: str | None = None,
+    ) -> tuple[int, bool]:
+        if source_hash is not None:
+            existing = (
+                db.query(ReconciliationReportRecord)
+                .filter(
+                    ReconciliationReportRecord.biller_name == report.biller_name,
+                    ReconciliationReportRecord.settlement_date == report.settlement_date,
+                    ReconciliationReportRecord.source_hash == source_hash,
+                )
+                .first()
+            )
+            if existing is not None:
+                return existing.report_id, False
+
         record = ReconciliationReportRecord(
             biller_name=report.biller_name,
             settlement_date=report.settlement_date,
@@ -263,34 +314,54 @@ class ReconciliationService:
             matched_count=report.matched_count,
             mismatch_count=report.mismatch_count,
             unmatched_count=report.unmatched_count,
+            source_hash=source_hash,
         )
         db.add(record)
-        db.flush()
-        for item in report.discrepancies:
-            db.add(
-                ReconciliationDiscrepancyRecord(
-                    report_id=record.report_id,
-                    payment_reference=item.payment_reference,
-                    discrepancy_type=item.discrepancy_type,
-                    paylink_status=item.paylink_status,
-                    biller_status=item.biller_status,
-                    paylink_amount=item.paylink_amount,
-                    biller_amount=item.biller_amount,
-                    note=item.note,
+        try:
+            # Flush inside the guarded transaction: a concurrent duplicate can
+            # violate the unique source index before commit, during this flush.
+            db.flush()
+            for item in report.discrepancies:
+                db.add(
+                    ReconciliationDiscrepancyRecord(
+                        report_id=record.report_id,
+                        payment_reference=item.payment_reference,
+                        discrepancy_type=item.discrepancy_type,
+                        paylink_status=item.paylink_status,
+                        biller_status=item.biller_status,
+                        paylink_amount=item.paylink_amount,
+                        biller_amount=item.biller_amount,
+                        note=item.note,
+                    )
                 )
-            )
-        for item in report.resolution_candidates:
-            db.add(
-                ReconciliationResolutionRecord(
-                    report_id=record.report_id,
-                    payment_reference=item.payment_reference,
-                    target_status=item.target_status,
-                    reason=item.reason,
-                    requires_wallet_release=item.requires_wallet_release,
+            for item in report.resolution_candidates:
+                db.add(
+                    ReconciliationResolutionRecord(
+                        report_id=record.report_id,
+                        payment_reference=item.payment_reference,
+                        target_status=item.target_status,
+                        reason=item.reason,
+                        requires_wallet_release=item.requires_wallet_release,
+                    )
                 )
+            db.commit()
+            return record.report_id, True
+        except IntegrityError:
+            db.rollback()
+            if source_hash is None:
+                raise
+            existing = (
+                db.query(ReconciliationReportRecord)
+                .filter(
+                    ReconciliationReportRecord.biller_name == report.biller_name,
+                    ReconciliationReportRecord.settlement_date == report.settlement_date,
+                    ReconciliationReportRecord.source_hash == source_hash,
+                )
+                .first()
             )
-        db.commit()
-        return record.report_id
+            if existing is None:
+                raise
+            return existing.report_id, False
 
     @staticmethod
     def report_csv(report: ReconciliationReport) -> str:

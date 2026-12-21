@@ -8,6 +8,10 @@ class BillerIntegrationError(Exception):
     """Base exception for errors raised while communicating with a biller."""
 
 
+class BillerValidationError(BillerIntegrationError, ValueError):
+    """The local request failed a biller adapter's input validation."""
+
+
 class BillerNotConfiguredError(BillerIntegrationError):
     """Raised when a biller adapter is missing required configuration."""
 

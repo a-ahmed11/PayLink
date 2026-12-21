@@ -11,17 +11,22 @@ Accounts/Wallet, Biller Catalog, Fees/Payments, Docker and CI changes.
   TopUpNet, configuration-driven Factory/composition, status-query Command and callback
   ingestion.
 - `app/mocks/` – local ElectroCo, AquaCo and TopUpNet mock servers.
-- `app/events/` – asynchronous in-process Observer event bus.
+- `app/events/` – asynchronous event bus with in-process and RabbitMQ backends; RabbitMQ delivery-hardening limits are documented in ADR-003.
 - `app/notifications/` – providers, templates, persistence/delivery/retry service,
-  Observer subscriber, retry Command and local bootstrap.
+  Observer subscriber, retry Command, local bootstrap and the application-managed
+  `retry_worker.py` loop.
 - `app/reconciliation/` – settlement CSV parsing, report generation, discrepancy
-  persistence, resolution candidates, API endpoints and report/mismatch event publishing.
+  persistence, resolution candidates, idempotent report uploads, the confirmed resolution
+  apply endpoint and report/mismatch event publishing.
 - `app/models/integration.py`, `app/models/notifications.py`,
   `app/models/reconciliation.py` – persisted callback, notification and reconciliation
-  records. Notification records include a stable event key and unique event/channel index.
-- `app/main.py` – registers module routes/models and applies the notification event-key
-  schema upgrade for an existing SQLite database. This file is shared with the application
-  bootstrap and should be reviewed by the team.
+  records. Notification records include a stable event key and unique event/channel index;
+  reconciliation reports include the source hash and unique biller/date/content index.
+- `migrations/versions/0002_reconciliation_source_hash.py` – additive migration for
+  idempotent settlement upload identity.
+- `app/main.py` – applies Alembic migrations, starts both payment and notification retry
+  workers with the application lifespan, and cancels them during shutdown. This file is
+  shared with the application bootstrap and should be reviewed by the team.
 
 ## Mohamed-owned tests
 
@@ -33,8 +38,14 @@ Accounts/Wallet, Biller Catalog, Fees/Payments, Docker and CI changes.
 - `tests/unit/reconciliation/` – CSV validation, matching, mismatch, persistence and
   resolution-candidate behavior.
 - `tests/integration/test_callbacks_and_reconciliation_routes.py` – callback route,
-  duplicate callback event publishing, Reconciliation report persistence and report/mismatch
-  events.
+  duplicate callback event publishing, reconciliation report persistence/events, duplicate
+  settlement upload and Unknown-payment resolution.
+- `tests/integration/test_payment_notifications.py` – AquaCo failure/refund/customer SMS
+  and ElectroCo timeout/Unknown/customer SMS integration evidence.
+- `tests/integration/test_new_biller_payment_flow.py` – full payment flow through an
+  adapter registered from configuration.
+- `tests/unit/notifications/test_notification_retry_worker.py` – running automatic SMS
+  retry worker and `Undelivered` terminal state.
 
 ## Mohamed-owned documentation
 
@@ -44,7 +55,7 @@ Accounts/Wallet, Biller Catalog, Fees/Payments, Docker and CI changes.
 - `docs/README_mohamed.md`
 - `docs/integrations/`
 - `docs/patterns/`
-- `docs/adr/ADR-003-event-driven-notifications-reconciliation.md` (RabbitMQ target decision; broker wiring assigned to Ahmed)
+- `docs/adr/ADR-003-event-driven-notifications-reconciliation.md` (RabbitMQ adapter/Compose status and outstanding delivery guarantees)
 - `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md`
 - `docs/mohamed-tdd-evidence.md`
 - `docs/mohamed-phase2-prompt-log.md`
@@ -68,15 +79,13 @@ with their assigned owners:
 
 ## Export contents and TDD Git history
 
-The single project ZIP includes the source tree and the `.git` directory. It therefore
-preserves the current branch, the three Red/Green/Refactor sequences, the commit history,
-and the configured GitHub remote. The Git history is part of the project repository itself.
-
-- Current branch: `mohamed/phase2-tdd-evidence`.
-- Remote `origin`: `https://github.com/a-ahmed11/PayLink.git`.
-- The branch has not been pushed to GitHub.
-- Commits are authored as `OpenAI Assistant`; review author information and code before
-  publishing or merging them.
+The project archive includes the source tree, `.git` directory and configured remote.
+The checked-out branch is `main`. The Git database also contains
+`origin/mohamed/phase2-tdd-evidence`, which is 14 commits ahead of this `main` snapshot
+(ten code/test commits plus four documentation/handoff commits). Those commits are not
+merged into `main`; review and merge them through the team's PR process. The remote-tracking
+ref is a snapshot and does not establish the current live GitHub state. Commit authors and
+historical IDs were not rewritten.
 
 Useful commands after extracting the ZIP:
 
@@ -86,11 +95,7 @@ git remote -v
 git log --oneline --decorate -12
 ```
 
-After team review, the branch can be published with:
-
-```bash
-git push -u origin mohamed/phase2-tdd-evidence
-```
-
-The project keeps the existing tracked files and GitHub remote configuration. Generated
-coverage output and Python caches are not part of the handoff.
+Do not push or merge without reviewing the exact 14 commits and opening the normal team
+PR. This archive update did not perform a checkout, merge, rebase or push. The project keeps
+the existing tracked files and remote configuration. Generated coverage output and Python
+caches are excluded from the final handoff archive.

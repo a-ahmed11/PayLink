@@ -45,3 +45,26 @@ names and signature canonicalization are not included in the Student Brief, so t
 used by the local mock remain provisional until confirmed with the instructor or provider.
 The RabbitMQ target decision is recorded in ADR-003, while runtime broker/Compose wiring is
 still assigned to the DevOps owner.
+
+
+## 2026-12-20 reliability and reconciliation completion pass
+
+The additional implementation pass wires an application-managed notification retry worker
+that invokes `RetryNotificationCommand`, supports forced mock SMS failures through
+`MOCK_SMS_FAIL=1`, and ends a persistently failing SMS record as `Undelivered` after the
+initial send plus three retries. Adapter validation now has a dedicated
+`BillerValidationError`; ElectroCo v2 status normalization trims whitespace, recognizes
+`paid` and returns the normalized amount/error/message fields.
+
+Reconciliation now treats PayLink `Refunded` and `Failed` as equivalent final failure
+outcomes, excludes `Initiated`, `FundsHeld` and `Rejected` from missing-settlement
+counts, makes same-content settlement uploads idempotent, and exposes an explicitly
+confirmed resolution endpoint for `Unknown` payments. The endpoint delegates payment and
+wallet changes to Payment Processing's existing handler; Rawan must review this cross-module
+contract, and authentication/authorization must be added before production use.
+
+The local mocks support AquaCo delay, ElectroCo v2 delay/failure and automatic TopUpNet
+callback delivery. The full local test suite passed with 221 tests, `compileall` passed,
+and the new migration passed against a temporary SQLite database. Docker Compose/RabbitMQ
+was not run. ADR-003 explicitly states that publisher confirms, retry queues, a DLQ and
+ACK-after-successful-persistence are not implemented.
