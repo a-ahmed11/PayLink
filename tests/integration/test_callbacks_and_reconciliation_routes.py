@@ -451,10 +451,7 @@ def test_unknown_payment_resolution_updates_payment_wallet_and_applied_flag():
     finally:
         setup.close()
 
-    csv_body = (
-        "payment_reference,amount,status\n"
-        f"{payment_id},350.00,failed\n"
-    )
+    csv_body = f"payment_reference,amount,status\n{payment_id},350.00,failed\n"
     with TestClient(test_app) as client:
         uploaded = client.post(
             "/reconciliation/ElectroCo?settlement_date=2026-12-14",

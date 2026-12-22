@@ -299,7 +299,8 @@ class ReconciliationService:
                 db.query(ReconciliationReportRecord)
                 .filter(
                     ReconciliationReportRecord.biller_name == report.biller_name,
-                    ReconciliationReportRecord.settlement_date == report.settlement_date,
+                    ReconciliationReportRecord.settlement_date
+                    == report.settlement_date,
                     ReconciliationReportRecord.source_hash == source_hash,
                 )
                 .first()
@@ -354,7 +355,8 @@ class ReconciliationService:
                 db.query(ReconciliationReportRecord)
                 .filter(
                     ReconciliationReportRecord.biller_name == report.biller_name,
-                    ReconciliationReportRecord.settlement_date == report.settlement_date,
+                    ReconciliationReportRecord.settlement_date
+                    == report.settlement_date,
                     ReconciliationReportRecord.source_hash == source_hash,
                 )
                 .first()

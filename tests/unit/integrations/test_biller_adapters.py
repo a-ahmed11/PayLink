@@ -58,6 +58,7 @@ def test_electroco_timeout_is_not_treated_as_failure():
 
 def test_aquaco_adapter_xml_inquiry_payment_and_overpayment_mapping(monkeypatch):
     monkeypatch.setenv("AQUACO_MOCK_DELAY_SECONDS", "0")
+
     async def run():
         aquaco.reset_mock_state()
         transport = httpx.ASGITransport(app=aquaco.app)
@@ -127,10 +128,16 @@ def test_adapters_raise_the_shared_validation_exception():
         aquaco = AquaCoAdapter("http://aquaco")
         topupnet = TopUpNetAdapter("http://topupnet")
         with pytest.raises(BillerValidationError):
-            await electroco.pay({"payment_reference": "", "meter_number": "M1", "amount": 1})
+            await electroco.pay(
+                {"payment_reference": "", "meter_number": "M1", "amount": 1}
+            )
         with pytest.raises(BillerValidationError):
-            await aquaco.pay({"payment_reference": "P1", "account_number": "", "amount": 1})
+            await aquaco.pay(
+                {"payment_reference": "P1", "account_number": "", "amount": 1}
+            )
         with pytest.raises(BillerValidationError):
-            await topupnet.pay({"payment_reference": "P1", "phone_number": "", "amount": 1})
+            await topupnet.pay(
+                {"payment_reference": "P1", "phone_number": "", "amount": 1}
+            )
 
     asyncio.run(run())

@@ -851,5 +851,3 @@ def test_concurrent_duplicate_release_is_applied_once(tmp_path):
         verify.close()
         Base.metadata.drop_all(bind=engine)
         engine.dispose()
-
-

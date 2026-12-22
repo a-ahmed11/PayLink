@@ -1,0 +1,45 @@
+@import "@fontsource-variable/manrope";
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Manrope Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #0b1f3a;
+  --color-ink-soft: #3d5170;
+  --color-ink-mute: #6b7c93;
+  --color-mist: #f5f7fa;
+  --color-line: #e2e8f0;
+  --color-teal-brand: #0e9f94;
+  --color-teal-deep: #0a7a72;
+  --color-teal-tint: #e6f6f4;
+  --color-ok: #15803d;
+  --color-ok-tint: #e7f5ec;
+  --color-wait: #b45309;
+  --color-wait-tint: #fdf1de;
+  --color-bad: #c2262e;
+  --color-bad-tint: #fcebec;
+  --color-neutral-tint: #eaeef3;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--color-mist);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "tnum" 1, "cv11" 1;
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-teal-brand); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@keyframes drawer-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.drawer-in { animation: drawer-in 160ms ease-out; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  background: linear-gradient(90deg, #eaeef3 25%, #f5f7fa 50%, #eaeef3 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+  border-radius: 6px;
+}

@@ -36,15 +36,21 @@ class TopUpNetAdapter(HttpBillerAdapter):
         phone_number = request.get("phone_number")
         amount_value = request.get("amount")
         if not isinstance(payment_reference, str) or not payment_reference.strip():
-            raise BillerValidationError("'payment_reference' must be a non-empty string")
+            raise BillerValidationError(
+                "'payment_reference' must be a non-empty string"
+            )
         if not isinstance(phone_number, str) or not phone_number.strip():
             raise BillerValidationError("'phone_number' must be a non-empty string")
         try:
             amount = Decimal(str(amount_value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise BillerValidationError("'amount' must be a valid decimal amount") from exc
+            raise BillerValidationError(
+                "'amount' must be a valid decimal amount"
+            ) from exc
         if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            raise BillerValidationError("'amount' must be positive with at most 2 decimals")
+            raise BillerValidationError(
+                "'amount' must be positive with at most 2 decimals"
+            )
         response = await self.request(
             "POST",
             "/topups",

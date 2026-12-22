@@ -229,7 +229,8 @@ async def apply_reconciliation_resolution(
     """
     if not request.confirmed:
         raise HTTPException(
-            status_code=400, detail="Explicit confirmation is required to apply a resolution"
+            status_code=400,
+            detail="Explicit confirmation is required to apply a resolution",
         )
 
     report = db.get(ReconciliationReportRecord, report_id)
@@ -247,7 +248,9 @@ async def apply_reconciliation_resolution(
             "duplicate": True,
         }
     if resolution.target_status not in {"Completed", "Failed"}:
-        raise HTTPException(status_code=422, detail="Unsupported resolution target status")
+        raise HTTPException(
+            status_code=422, detail="Unsupported resolution target status"
+        )
 
     if not resolution.payment_reference.isdigit():
         raise HTTPException(
@@ -256,7 +259,9 @@ async def apply_reconciliation_resolution(
         )
     payment = db.get(Payment, int(resolution.payment_reference))
     if payment is None:
-        raise HTTPException(status_code=404, detail="Payment for resolution was not found")
+        raise HTTPException(
+            status_code=404, detail="Payment for resolution was not found"
+        )
 
     # A recovery worker may have completed the same Unknown payment already.
     already_reflected = (
@@ -303,7 +308,8 @@ async def apply_reconciliation_resolution(
     )
     if outcome not in {"SUCCESS", "FAILED"} or payment.status != expected_status:
         raise HTTPException(
-            status_code=409, detail="Payment Processing did not complete the requested resolution"
+            status_code=409,
+            detail="Payment Processing did not complete the requested resolution",
         )
 
     resolution.applied = True

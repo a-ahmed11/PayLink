@@ -22,7 +22,9 @@ def test_running_worker_retries_failed_sms_automatically_to_undelivered():
     async def run_worker():
         db = factory()
         try:
-            records = await NotificationService(db, {"sms": sms}).notify_payment_outcome(
+            records = await NotificationService(
+                db, {"sms": sms}
+            ).notify_payment_outcome(
                 "payment.failed",
                 {
                     "payment_reference": "WORKER-SMS-1",

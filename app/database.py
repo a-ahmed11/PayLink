@@ -1,4 +1,3 @@
-
 """Shared SQLite SQLAlchemy configuration."""
 
 import os
@@ -10,10 +9,7 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 # Load environment variables from .env
 load_dotenv()
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./paylink.db"
-)
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./paylink.db")
 
 _engine_options = {"pool_pre_ping": True}
 
@@ -33,11 +29,7 @@ if DATABASE_URL.startswith("sqlite"):
         cursor.close()
 
 
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
 

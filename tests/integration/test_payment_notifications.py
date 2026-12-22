@@ -341,9 +341,7 @@ def test_electroco_timeout_keeps_funds_held_and_notifies_customer(
         def create(self, biller_name):
             return TimeoutAdapter()
 
-    monkeypatch.setattr(
-        "app.payments.service.get_biller_factory", lambda: Factory()
-    )
+    monkeypatch.setattr("app.payments.service.get_biller_factory", lambda: Factory())
     payment = asyncio.run(
         process_payment(
             db=db_session,

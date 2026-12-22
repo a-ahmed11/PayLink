@@ -69,9 +69,11 @@ async def _send_automatic_callback(payment_reference: str) -> None:
         )
         delay_seconds = max(0.0, min(configured_delay, 30.0))
         await asyncio.sleep(delay_seconds)
-        status = os.getenv(
-            "TOPUPNET_MOCK_AUTO_CALLBACK_STATUS", "success"
-        ).strip().casefold()
+        status = (
+            os.getenv("TOPUPNET_MOCK_AUTO_CALLBACK_STATUS", "success")
+            .strip()
+            .casefold()
+        )
         if status not in {"success", "failed"}:
             raise RuntimeError(
                 "TOPUPNET_MOCK_AUTO_CALLBACK_STATUS must be success or failed"
@@ -158,7 +160,9 @@ async def decide_callback(
                 status_code=503, detail="TOPUPNET_CALLBACK_SECRET is not configured"
             )
         try:
-            paylink_response = await _post_callback(callback_url, callback_payload, secret)
+            paylink_response = await _post_callback(
+                callback_url, callback_payload, secret
+            )
         except RuntimeError as exc:
             raise HTTPException(status_code=502, detail=str(exc)) from exc
         return {"callback": callback_payload, "paylink_response": paylink_response}

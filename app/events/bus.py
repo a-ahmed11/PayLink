@@ -64,7 +64,9 @@ class AsyncEventBus:
             await queue.bind(self._exchange, routing_key=event_name)
             await queue.consume(self._consumer_for(event_name))
         self._ready = True
-        logger.info("RabbitMQ event bus connected; %s queues ready", len(self._subscribers))
+        logger.info(
+            "RabbitMQ event bus connected; %s queues ready", len(self._subscribers)
+        )
 
     def _consumer_for(self, event_name: str):
         import aio_pika

@@ -116,9 +116,7 @@ def test_failed_and_refunded_are_equivalent_final_outcomes(
         biller_name="AquaCo",
         settlement_date=date(2026, 12, 20),
         payments=[PaymentSnapshot("2001", Decimal("30.00"), paylink_status)],
-        settlement_entries=[
-            SettlementEntry("2001", Decimal("30.00"), biller_status)
-        ],
+        settlement_entries=[SettlementEntry("2001", Decimal("30.00"), biller_status)],
     )
     assert report.matched_count == 1
     assert report.mismatch_count == 0

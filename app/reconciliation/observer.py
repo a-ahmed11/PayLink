@@ -1,4 +1,5 @@
 """Observer for reconciliation events delivered by the shared event bus."""
+
 import logging
 from collections.abc import Mapping
 from typing import Any

@@ -61,9 +61,13 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
         try:
             amount = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise BillerValidationError("amount must be a valid decimal EGP value") from exc
+            raise BillerValidationError(
+                "amount must be a valid decimal EGP value"
+            ) from exc
         if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            raise BillerValidationError("amount must be positive with at most 2 decimals")
+            raise BillerValidationError(
+                "amount must be positive with at most 2 decimals"
+            )
         return int(amount * 100)
 
     @staticmethod
@@ -161,7 +165,9 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
             "amount": (
                 Decimal(self._to_piasters(request.get("amount"))) / 100
             ).quantize(Decimal("0.01")),
-            "error_code": result.get(self.field_map.error_code, result.get("error_code")),
+            "error_code": result.get(
+                self.field_map.error_code, result.get("error_code")
+            ),
             "message": result.get("message", "Payment request processed"),
         }
 
@@ -174,7 +180,9 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
             "status": self._status(result.get(self.field_map.status)),
             "payment_reference": payment_ref.strip(),
             "biller_reference": result.get(self.field_map.bill_reference),
-            "error_code": result.get(self.field_map.error_code, result.get("error_code")),
+            "error_code": result.get(
+                self.field_map.error_code, result.get("error_code")
+            ),
             "message": result.get("message", "Status retrieved"),
             **(
                 {"amount": self._from_piasters(result["amountPiasters"])}

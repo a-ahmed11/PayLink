@@ -48,9 +48,7 @@ def test_new_biller_registered_from_config_can_complete_a_real_payment_flow(
         encoding="utf-8",
     )
     factory = build_biller_factory(config_path)
-    monkeypatch.setattr(
-        "app.payments.service.get_biller_factory", lambda: factory
-    )
+    monkeypatch.setattr("app.payments.service.get_biller_factory", lambda: factory)
 
     user = User(
         name="New Biller Customer",

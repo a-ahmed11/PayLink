@@ -40,11 +40,15 @@ class ElectroCoAdapter(HttpBillerAdapter):
         try:
             amount = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise BillerValidationError("'amount' must be a valid decimal amount") from exc
+            raise BillerValidationError(
+                "'amount' must be a valid decimal amount"
+            ) from exc
         if not amount.is_finite() or amount <= 0:
             raise BillerValidationError("'amount' must be greater than zero")
         if amount.as_tuple().exponent < -2:
-            raise BillerValidationError("'amount' must have no more than 2 decimal places")
+            raise BillerValidationError(
+                "'amount' must have no more than 2 decimal places"
+            )
         return amount.quantize(Decimal("0.01"))
 
     @staticmethod
