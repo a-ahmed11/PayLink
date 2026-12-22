@@ -1,6 +1,6 @@
 # Mohamed – Phase 2 Completion Summary
 
-Updated: 2026-12-18
+Updated: 2026-12-20
 
 This document separates implemented and locally verified Mohamed-owned work from
 items that still require the team, an official provider contract, or GitHub review.
@@ -15,24 +15,23 @@ The final source archive is not a claim that the entire team submission is finis
 | Mock biller servers | `app/mocks/` | Implemented for ElectroCo, AquaCo and TopUpNet. |
 | TopUpNet callback ingestion | `app/integrations/topupnet_callbacks.py`, `app/models/integration.py` | Implemented: HMAC verification, persisted receipt, duplicate count, late/final-state guard, stable event ID. Authentication details are a provisional local contract. |
 | Notifications | `app/notifications/`, `app/models/notifications.py` | Implemented: SMS/Push/Email provider abstraction, templates, persistence, SMS/Email retries, Observer and Command. |
-| Notification idempotency | `app/notifications/service.py`, `app/main.py`, notification tests | Added in this completion pass: same event/channel is not sent twice; a unique index also handles concurrent duplicate delivery. |
-| Reconciliation | `app/reconciliation/`, `app/models/reconciliation.py` | Implemented: Decimal-safe CSV parsing, status/amount matching, report/discrepancy persistence and resolution candidates. Daily comparison uses the Cairo system-day window, retains older `Unknown` payments for later resolution, and includes older references explicitly present in a settlement file. |
-| Reconciliation events | `app/reconciliation/routes.py`, integration tests | Added in this completion pass: publish report-created and mismatch-detected events after report persistence. No payment state or wallet ledger is changed here. |
-| Event contracts | `app/events/bus.py`, integration callbacks and Reconciliation route | Implemented local in-process event bus plus stable event envelopes for TopUpNet and Reconciliation. |
+| Notification idempotency and retry worker | `app/notifications/service.py`, `app/notifications/retry_worker.py`, `app/main.py`, notification tests | Same event/channel is not sent twice; the application starts/stops a worker that executes `RetryNotificationCommand` every five seconds. SMS/Email get three retries after the initial attempt; `MOCK_SMS_FAIL=1` forces mock SMS failure for verification. |
+| Reconciliation | `app/reconciliation/`, `app/models/reconciliation.py`, `migrations/versions/0002_reconciliation_source_hash.py` | Implemented: Decimal-safe matching, equivalent `Failed`/`Refunded` normalization, exclusion of pre-biller `Initiated`/`FundsHeld`/`Rejected` states from missing-settlement counts, Unknown candidates, idempotent same-file uploads and a confirmed apply endpoint that delegates payment/wallet transitions to Payment Processing. |
+| Reconciliation events and resolution | `app/reconciliation/routes.py`, integration tests | Report creation publishes events after persistence. The separate confirmed apply endpoint delegates an Unknown-payment transition to Payment Processing; it does not implement Wallet ledger rules itself. |
+| Event contracts | `app/events/bus.py`, `docker-compose.yaml`, integration callbacks and Reconciliation route | Implemented in-process mode and a RabbitMQ Compose mode with durable exchange/queues and persistent messages. Publisher confirms, retry queues, DLQ and ACK-after-persist are not implemented; see ADR-003. |
 | Design pattern docs | `docs/patterns/` | Detailed catalogue covers Adapter, Factory, Strategy, Chain of Responsibility, Observer and Command; the table-driven payment state machine is described accurately and not counted as a classical State class implementation. |
-| Prompt log | `docs/prompt-log.md` | Contains six earlier Phase 2 summaries plus four completion-pass entries. Model label normalized to ChatGPT (GPT-6); rejected/fixed suggestions and engineering critiques are recorded. |
+| Prompt log | `docs/mohamed-phase2-prompt-log.md`, `docs/prompt-log.md` | The Mohammed-specific log summarizes implementation requests and decisions without claiming verbatim transcripts; the project-wide prompt log remains separate. |
 | Hard-case map | `docs/phase2/MOHAMED_HARD_CASE_TEST_MATRIX.md` | Maps all eight required hard cases to automated evidence and states cross-team boundaries. |
 
-## Local verification on 2026-12-18
+## Local verification on 2026-12-20
 
 | Check | Result |
 |---|---:|
-| Full automated test suite | **205 passed** |
-| Whole `app` package line coverage | **85%** |
-| Integrations + Notifications + Reconciliation + Events combined line coverage | **86.67%** |
-| CI domain-logic coverage gate | **79.63%**; passed the configured 70% threshold using the exact workflow coverage command. |
+| Full automated test suite | **221 passed** |
+| Coverage | Not recalculated during this 2026-12-20 pass; previously recorded 2026-12-18 figures are historical, not current measurements. |
 | Real ElectroCo timeout test (`X-Mock-Delay-Ms: 12000`, adapter timeout `10.0s`) | Passed; raised `BillerTimeoutError` at the real client timeout. |
-| `python -m compileall -q app tests` | Passed |
+| `python -m compileall -q app tests migrations` | Passed |
+| Alembic `upgrade head` on a fresh temporary SQLite database | Passed; source-hash column and unique upload index created |
 | Ruff lint | Not run: the package was unavailable in this offline environment. |
 | Docker Compose / broker deployment | Not run in this environment; final stack integration is Ahmed/team scope |
 
@@ -43,17 +42,22 @@ python -m pytest -q
 python -m pytest -q --cov=app --cov-report=term-missing
 python -m pytest -q --cov=app.integrations --cov=app.notifications --cov=app.reconciliation --cov=app.events --cov-report=term
 python -m pytest -q --cov=app.accounts.service --cov=app.billers.service --cov=app.fees.service --cov=app.payments.service --cov=app.payments.status --cov=app.payments.validation --cov=app.wallet.service --cov=app.reconciliation.service --cov-report=term --cov-fail-under=70
-python -m compileall -q app tests
+python -m compileall -q app tests migrations
 ```
+
+Migration verification used a temporary SQLite database with `DATABASE_URL` pointed to
+that file, ran `python -m alembic -c alembic.ini upgrade head`, checked the `source_hash`
+column and unique upload index, then removed the temporary database.
 
 ## Items not honestly markable as complete yet
 
-1. **Git TDD history:** three real Red/Green/Refactor sequences are present on branch `mohamed/phase2-tdd-evidence`; commit hashes and observed Red failures are recorded in `docs/mohamed-tdd-evidence.md`. The branch and `.git` metadata are included in the project ZIP. The branch has not been pushed; review it and request team PR review before publishing.
-2. **Final broker and Compose wiring:** ADR-003 selects RabbitMQ as the production target and retains `AsyncEventBus` for local tests. RabbitMQ adapter/runtime wiring, durable queues, retry/dead-letter configuration and Compose mock services remain Ahmed's deployment tasks. The current Compose file does not start all three mock billers or RabbitMQ.
-3. **Official provider contracts:** ElectroCo v2 field names/signing canonicalization and TopUpNet callback authentication are provisional mock contracts until confirmed by the instructor/team. Real provider credentials are not supplied.
-4. **Real notification providers:** SMS/Push/Email integrations use deterministic local mock providers; production credentials and provider approval are not in the upload.
-5. **Team-wide architecture deliverables:** ADR-003 now records RabbitMQ as the production target, with broker deployment assigned to Ahmed. ADR-001, ADR-002 and the one-page performance/availability/modifiability analysis still need the assigned owners' review and completion.
-6. **Submission deliverables:** the team still needs the final 15-page report, eight-minute demo video, final Git tag and a clean team-branch run.
+1. **Git TDD history:** the archive is checked out on `main`; the Git database contains `origin/mohamed/phase2-tdd-evidence`, 14 commits ahead of this snapshot (three Red/Green/Refactor sequences, a live timeout test and four handoff/documentation commits). The ref is not merged into `main`. Review the exact commits through the team's PR workflow; no push or author rewrite was performed.
+2. **Broker delivery guarantees:** Compose defines RabbitMQ and all three mock biller services, and the event bus has a RabbitMQ backend with a durable exchange/queues and persistent messages. Publisher-confirm handling, retry queues, DLQ and ACK-after-successful-persistence are not implemented; RabbitMQ/Compose was not started during this verification. See ADR-003.
+3. **Payment validation mapping:** `BillerValidationError` is now a dedicated adapter exception, but the current Payment Service generic catch still maps all `BillerIntegrationError` subclasses to `Unknown`. Rawan must add a specific validation catch before the generic integration catch; this ownership-boundary change is not included here.
+4. **Official provider contracts:** ElectroCo v2 field names/signing canonicalization and TopUpNet callback authentication are provisional mock contracts until confirmed by the instructor/team. Real provider credentials are not supplied.
+5. **Real notification providers:** SMS/Push/Email integrations use deterministic local mock providers; production credentials and provider approval are not in the upload.
+6. **Team-wide architecture deliverables:** ADR-003 records the partially implemented RabbitMQ Compose path and the remaining delivery-hardening work. Ahmed/team must validate broker deployment and recovery guarantees. ADR-001, ADR-002 and the one-page performance/availability/modifiability analysis still need the assigned owners' review and completion.
+7. **Submission deliverables:** the team still needs the final 15-page report, eight-minute demo video, final Git tag and a clean team-branch run.
 
 ## Final-report insert – ElectroCo API v2 change impact
 

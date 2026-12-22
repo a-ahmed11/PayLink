@@ -1,7 +1,11 @@
+
 services:
   rabbitmq:
     image: rabbitmq:3.13-management
     hostname: paylink-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: paylink
+      RABBITMQ_DEFAULT_PASS: paylink-local-password
     ports:
       - "5672:5672"
       - "15672:15672"
@@ -60,7 +64,7 @@ services:
     environment:
       DATABASE_URL: sqlite:////app/data/paylink.db
       EVENT_BUS_BACKEND: rabbitmq
-      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      RABBITMQ_URL: amqp://paylink:paylink-local-password@rabbitmq:5672/
       ELECTROCO_BASE_URL: http://electroco:8101
       AQUACO_BASE_URL: http://aquaco:8102
       TOPUPNET_BASE_URL: http://topupnet:8103

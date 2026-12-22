@@ -1,3 +1,4 @@
+
 """Small event bus with in-process mode for tests and RabbitMQ mode for Compose.
 
 The default backend remains in-process so unit tests do not need Docker.

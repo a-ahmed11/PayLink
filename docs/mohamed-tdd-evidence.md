@@ -1,10 +1,15 @@
 # Mohamed – TDD Evidence (Phase 2)
 
-The repository contains three real Red/Green/Refactor sequences on branch
-`mohamed/phase2-tdd-evidence`. Each Red test was committed and run before its
-implementation commit; a separate refactor commit followed with the tests remaining green.
-The commits are local and present in this repository's Git object database. Push the branch
-to the team's remote before using it as GitHub/PR evidence.
+The TDD and handoff commits are recorded in the Git database with author name `OpenAI Assistant`; this metadata has not been rewritten. Keep the AI-assisted work disclosure and verify the implementation as part of team review.
+
+The archive's checked-out branch is `main`. Its Git object database also contains the
+remote-tracking ref `origin/mohamed/phase2-tdd-evidence`, which is 14 commits ahead of
+the archived `main` snapshot and is not merged into it. The ref contains three real
+Red/Green/Refactor sequences (nine commits), one additional live timeout test commit, and
+four subsequent documentation/handoff commits. The test/feature/refactor commit authors
+and original commit IDs are preserved. A remote-tracking ref in this archive is a snapshot;
+it does not prove the current live state of GitHub. Review the commits and use the team's
+normal PR process before merging them into `main`.
 
 ## 1. TopUpNet duplicate callback event identity
 
@@ -49,6 +54,14 @@ python -m pytest -q tests/integration/test_callbacks_and_reconciliation_routes.p
 python -m pytest -q tests/unit/integrations/test_electroco_real_timeout.py
 ```
 
-All four targeted tests passed after their respective implementations. The commit author is
-recorded as **OpenAI Assistant** because the AI-assisted changes were created in this session;
-review them before pushing or merging. The Git history is real and not backdated.
+All four targeted tests passed after their respective implementations. The historical commits retain their recorded authors. Do not rewrite author metadata to
+conceal AI assistance; review the implementation and keep the required prompt/decision
+log. The Git history and commit dates are preserved as they exist in the archive.
+
+## Archive Git snapshot
+
+At packaging time, `git branch --show-current` returned `main`;
+`git rev-list --count main..origin/mohamed/phase2-tdd-evidence` returned `14`. The 14
+commits are the ten code/test commits shown above plus `27589a8`, `bbca91f`, `af1ef77`
+and `046688e`, which update/finalize documentation and the source handoff. No checkout,
+merge, rebase, push or author rewrite was performed for this archive update.

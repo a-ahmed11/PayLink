@@ -10,8 +10,11 @@ import json
 import os
 from decimal import Decimal
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
+
+load_dotenv()
 
 app = FastAPI(title="ElectroCo Mock", version="2.0.0")
 _payments: dict[str, dict] = {}
@@ -48,9 +51,13 @@ def health():
     return {"status": "ok", "biller": "ElectroCo"}
 
 
-async def _optional_test_delay(request: Request) -> None:
+async def _optional_test_delay(
+    request: Request, *, environment_name: str | None = None
+) -> None:
     """Mock-only delay control for timeout demonstrations."""
     delay_ms = request.headers.get("X-Mock-Delay-Ms")
+    if delay_ms is None and environment_name:
+        delay_ms = os.getenv(environment_name)
     if delay_ms:
         try:
             delay = max(0, min(int(delay_ms), 15000))
@@ -109,6 +116,7 @@ async def inquiry_v2(
     request: Request,
     x_request_signature: str | None = Header(default=None),
 ):
+    await _optional_test_delay(request, environment_name="ELECTROCO_V2_MOCK_DELAY_MS")
     body = await _verify_v2(request, x_request_signature)
     try:
         payload = json.loads(body)
@@ -131,6 +139,7 @@ async def pay_v2(
     request: Request,
     x_request_signature: str | None = Header(default=None),
 ):
+    await _optional_test_delay(request, environment_name="ELECTROCO_V2_MOCK_DELAY_MS")
     body = await _verify_v2(request, x_request_signature)
     try:
         payload = json.loads(body)
@@ -143,13 +152,31 @@ async def pay_v2(
         ) from exc
     if amount_piasters <= 0 or not meter:
         raise HTTPException(status_code=422, detail="Invalid payment values")
+    failure_header = request.headers.get("X-Mock-Failure", "")
+    force_failure = (
+        failure_header.strip().casefold() in {"1", "true", "yes", "fail"}
+        or os.getenv("ELECTROCO_V2_MOCK_FAIL", "0").strip().casefold()
+        in {"1", "true", "yes", "fail"}
+        or meter.casefold() == "fail"
+    )
     result = _payments.get(reference)
     if result is None:
-        result = {
-            "paymentStatus": "success",
-            "billReference": f"E2-{reference}",
-            "message": "Signed v2 payment accepted",
-        }
+        if force_failure:
+            result = {
+                "paymentStatus": "failed",
+                "billReference": f"E2-{reference}",
+                "amountPiasters": amount_piasters,
+                "errorCode": "BILLER_DECLINED",
+                "message": "ElectroCo v2 mock rejected the payment",
+            }
+        else:
+            result = {
+                "paymentStatus": "paid",
+                "billReference": f"E2-{reference}",
+                "amountPiasters": amount_piasters,
+                "errorCode": None,
+                "message": "Signed v2 payment accepted",
+            }
         _payments[reference] = result
     return result
 
@@ -160,6 +187,7 @@ async def query_status_v2(
     request: Request,
     x_request_signature: str | None = Header(default=None),
 ):
+    await _optional_test_delay(request, environment_name="ELECTROCO_V2_MOCK_DELAY_MS")
     await _verify_v2(request, x_request_signature)
     result = _payments.get(payment_reference)
     if result is None:
@@ -167,6 +195,9 @@ async def query_status_v2(
     return {
         "paymentStatus": result.get("status", result.get("paymentStatus", "unknown")),
         "billReference": result.get("biller_reference", result.get("billReference")),
+        "amountPiasters": result.get("amountPiasters"),
+        "errorCode": result.get("errorCode", result.get("error_code")),
+        "message": result.get("message", "Status retrieved"),
     }
 
 

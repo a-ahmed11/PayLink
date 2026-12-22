@@ -103,3 +103,33 @@ def test_amount_mismatch_is_flagged():
     )
     assert report.mismatch_count == 1
     assert report.discrepancies[0].discrepancy_type == "AMOUNT_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    ("paylink_status", "biller_status"),
+    [("Failed", "failed"), ("Refunded", "failed"), ("Refunded", "refunded")],
+)
+def test_failed_and_refunded_are_equivalent_final_outcomes(
+    paylink_status, biller_status
+):
+    report = ReconciliationService().reconcile(
+        biller_name="AquaCo",
+        settlement_date=date(2026, 12, 20),
+        payments=[PaymentSnapshot("2001", Decimal("30.00"), paylink_status)],
+        settlement_entries=[SettlementEntry("2001", Decimal("30.00"), biller_status)],
+    )
+    assert report.matched_count == 1
+    assert report.mismatch_count == 0
+    assert report.discrepancies == ()
+
+
+@pytest.mark.parametrize("status", ["Initiated", "FundsHeld", "Rejected"])
+def test_pre_biller_payment_states_are_not_missing_from_settlement(status):
+    report = ReconciliationService().reconcile(
+        biller_name="ElectroCo",
+        settlement_date=date(2026, 12, 20),
+        payments=[PaymentSnapshot("2002", Decimal("30.00"), status)],
+        settlement_entries=[],
+    )
+    assert report.unmatched_count == 0
+    assert report.discrepancies == ()

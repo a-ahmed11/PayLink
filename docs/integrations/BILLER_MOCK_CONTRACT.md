@@ -13,7 +13,7 @@ Each adapter returns a mapping with a normalized status and relevant references.
 - `SENT_TO_BILLER`: asynchronous provider accepted the request and the final outcome is pending.
 - `PENDING` / `UNKNOWN`: provider has not confirmed a final outcome.
 
-A `BillerTimeoutError` is intentionally distinct from `FAILED`. Payment Processing must map a live-biller timeout to `Unknown`, keep the hold, and use status queries/reconciliation rather than resubmitting the charge.
+A `BillerTimeoutError` is intentionally distinct from `FAILED`. Payment Processing must map a live-biller timeout to `Unknown`, keep the hold, and use status queries/reconciliation rather than resubmitting the charge. Invalid local adapter input raises `BillerValidationError`, a dedicated `BillerIntegrationError` subtype that also remains compatible with `ValueError` callers. **Current integration dependency:** `app/payments/service.py` currently catches the base `BillerIntegrationError` and maps it to `Unknown`; because this new exception is a subtype, Rawan must add a more-specific `except BillerValidationError` before the generic catch and map invalid input to the agreed client-validation response. That Payment Service change was intentionally not made in Mohamed's adapter-owned files.
 
 ## ElectroCo v1 mock contract
 
@@ -37,7 +37,7 @@ All operations use `POST /soap` with a simple XML envelope. The operation elemen
 - Payment fields: `PaymentReference`, `AccountNumber`, `PaymentAmount`.
 - Status fields: `PaymentReference`.
 - Response values include `ResponseCode`, `Status`, `DueAmount`, `BillReference`, `BillerReference`, and `Message`.
-- The local mock returns `OVER_BILL_AMOUNT` when the payment amount exceeds its sample outstanding bill; the adapter maps this to `FAILED` with a clear customer-facing explanation.
+- The local mock returns `OVER_BILL_AMOUNT` when the payment amount exceeds its sample outstanding bill; the adapter maps this to `FAILED` with a clear customer-facing explanation. It adds a default random 2–4 second delay to SOAP requests. Set `AQUACO_MOCK_DELAY_SECONDS=0` for fast automated tests or to a fixed value up to four seconds for local reproduction.
 
 The exact SOAP envelope, namespaces, field casing, and biller error-code catalogue must be replaced if the instructor supplies a stricter mock-server contract.
 
@@ -62,7 +62,7 @@ The sample callback body is:
 }
 ```
 
-To deliver the callback automatically in local development, call the mock helper with `callback_url=http://127.0.0.1:8000/integrations/callbacks/topupnet` (adjust the PayLink host/port as needed). The mock helper signs the body using the same local secret.
+For automatic callback delivery, set `TOPUPNET_MOCK_CALLBACK_URL` to `http://127.0.0.1:8000/integrations/callbacks/topupnet` for host-run development (or the Compose web service URL inside Docker). The mock sends a signed callback in a background task after accepting a top-up. `TOPUPNET_MOCK_AUTO_CALLBACK_STATUS` accepts `success` or `failed`; `TOPUPNET_MOCK_AUTO_CALLBACK_DELAY_SECONDS` controls the delay. The manual helper endpoint remains available for testing.
 
 The PayLink receiver is `POST /integrations/callbacks/topupnet` and expects `X-TopUpNet-Signature` containing an HMAC-SHA256 hex digest of the raw request body using `TOPUPNET_CALLBACK_SECRET`. This is a **provisional local authentication contract**. The repository contains the team decision that callback authentication follows the provided mock contract, but no separate signed callback contract was present in the uploaded repository snapshot. Confirm the scheme with the team/instructor before final submission.
 
@@ -77,6 +77,9 @@ The brief's change request requires three changes: renamed fields, amounts expre
 - EGP-to-piasters conversion: exact `Decimal` multiplication by 100; no float arithmetic.
 - Signature: `X-Request-Signature`, HMAC-SHA256 hex over `METHOD + newline + PATH + newline + raw_body`.
 - Secret: `ELECTROCO_V2_SIGNING_SECRET`.
+- Status mapping trims whitespace and maps `paid` to `SUCCESS`.
+- Payment and status-query responses include the normalized `amount` where supplied, plus `error_code` and `message` fields to align with the v1 adapter contract.
+- Set `ELECTROCO_V2_MOCK_DELAY_MS` to add a v2 response delay and `ELECTROCO_V2_MOCK_FAIL=1` to force a mock payment failure; failure responses contain `errorCode` and `message`.
 
 `ElectroCoV2FieldMap` allows field names to be changed without modifying Payment Processing or other adapters. Confirm names and signing rules when the official v2 mock contract is available.
 

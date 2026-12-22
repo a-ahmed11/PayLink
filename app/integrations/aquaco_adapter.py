@@ -7,7 +7,7 @@ from xml.etree import ElementTree as ET
 
 import httpx
 
-from app.integrations.base_adapter import BillerProtocolError
+from app.integrations.base_adapter import BillerProtocolError, BillerValidationError
 from app.integrations.http import HttpBillerAdapter
 
 
@@ -42,7 +42,7 @@ class AquaCoAdapter(HttpBillerAdapter):
     def _text(request: Mapping[str, Any], key: str) -> str:
         value = request.get(key)
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"'{key}' must be a non-empty string")
+            raise BillerValidationError(f"'{key}' must be a non-empty string")
         return value.strip()
 
     @staticmethod
@@ -50,9 +50,13 @@ class AquaCoAdapter(HttpBillerAdapter):
         try:
             amount = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise ValueError("'amount' must be a valid decimal amount") from exc
+            raise BillerValidationError(
+                "'amount' must be a valid decimal amount"
+            ) from exc
         if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            raise ValueError("'amount' must be positive with at most 2 decimals")
+            raise BillerValidationError(
+                "'amount' must be positive with at most 2 decimals"
+            )
         return amount.quantize(Decimal("0.01"))
 
     @staticmethod

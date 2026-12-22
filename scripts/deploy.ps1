@@ -28,7 +28,7 @@ try {
     Write-Host "Deployment $($env:IMAGE_TAG) is healthy."
 }
 catch {
-    Write-Error $_
+    Write-Warning $_
     if ($previousTag) {
         $env:IMAGE_TAG = $previousTag
         docker compose up -d --no-build

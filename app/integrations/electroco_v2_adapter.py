@@ -17,7 +17,11 @@ from urllib.parse import quote
 
 import httpx
 
-from app.integrations.base_adapter import BillerNotConfiguredError, BillerProtocolError
+from app.integrations.base_adapter import (
+    BillerNotConfiguredError,
+    BillerProtocolError,
+    BillerValidationError,
+)
 from app.integrations.http import HttpBillerAdapter
 
 
@@ -31,6 +35,7 @@ class ElectroCoV2FieldMap:
     bill_reference: str = "billReference"
     due_amount_piasters: str = "dueAmountPiasters"
     status: str = "paymentStatus"
+    error_code: str = "errorCode"
 
 
 class ElectroCoV2Adapter(HttpBillerAdapter):
@@ -56,9 +61,13 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
         try:
             amount = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise ValueError("amount must be a valid decimal EGP value") from exc
+            raise BillerValidationError(
+                "amount must be a valid decimal EGP value"
+            ) from exc
         if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            raise ValueError("amount must be positive with at most 2 decimals")
+            raise BillerValidationError(
+                "amount must be positive with at most 2 decimals"
+            )
         return int(amount * 100)
 
     @staticmethod
@@ -112,8 +121,10 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
             "rejected": "FAILED",
             "pending": "PENDING",
             "unknown": "UNKNOWN",
+            "paid": "SUCCESS",
         }
-        result = mapping.get(value.casefold())
+        normalized = value.strip().casefold()
+        result = mapping.get(normalized)
         if result is None:
             raise BillerProtocolError(f"Unknown ElectroCo v2 status: {value}")
         return result
@@ -121,7 +132,7 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
     async def inquire(self, request: Mapping[str, Any]) -> Mapping[str, Any]:
         meter = request.get("meter_number")
         if not isinstance(meter, str) or not meter.strip():
-            raise ValueError("meter_number must be a non-empty string")
+            raise BillerValidationError("meter_number must be a non-empty string")
         payload = {self.field_map.meter_number: meter.strip()}
         result = await self._signed_request("POST", "/v2/inquiry", payload)
         amount_key = self.field_map.due_amount_piasters
@@ -138,9 +149,9 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
         reference = request.get("payment_reference")
         meter = request.get("meter_number")
         if not isinstance(reference, str) or not reference.strip():
-            raise ValueError("payment_reference must be a non-empty string")
+            raise BillerValidationError("payment_reference must be a non-empty string")
         if not isinstance(meter, str) or not meter.strip():
-            raise ValueError("meter_number must be a non-empty string")
+            raise BillerValidationError("meter_number must be a non-empty string")
         payload = {
             self.field_map.payment_reference: reference.strip(),
             self.field_map.meter_number: meter.strip(),
@@ -151,16 +162,31 @@ class ElectroCoV2Adapter(HttpBillerAdapter):
             "status": self._status(result.get(self.field_map.status)),
             "payment_reference": reference.strip(),
             "biller_reference": result.get(self.field_map.bill_reference),
+            "amount": (
+                Decimal(self._to_piasters(request.get("amount"))) / 100
+            ).quantize(Decimal("0.01")),
+            "error_code": result.get(
+                self.field_map.error_code, result.get("error_code")
+            ),
             "message": result.get("message", "Payment request processed"),
         }
 
     async def query_status(self, payment_ref: str) -> Mapping[str, Any]:
         if not isinstance(payment_ref, str) or not payment_ref.strip():
-            raise ValueError("payment_ref must be a non-empty string")
+            raise BillerValidationError("payment_ref must be a non-empty string")
         path = f"/v2/payments/{quote(payment_ref.strip(), safe='')}"
         result = await self._signed_request("GET", path)
         return {
             "status": self._status(result.get(self.field_map.status)),
             "payment_reference": payment_ref.strip(),
             "biller_reference": result.get(self.field_map.bill_reference),
+            "error_code": result.get(
+                self.field_map.error_code, result.get("error_code")
+            ),
+            "message": result.get("message", "Status retrieved"),
+            **(
+                {"amount": self._from_piasters(result["amountPiasters"])}
+                if "amountPiasters" in result
+                else {}
+            ),
         }

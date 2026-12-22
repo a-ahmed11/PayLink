@@ -23,3 +23,6 @@ paylink.db
 *.sqlite3
 data/
 .deployment-images.previous.json
+# Deployment state
+.last-good-image-tag
+.previous-good-image-tag

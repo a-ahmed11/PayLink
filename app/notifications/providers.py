@@ -47,7 +47,16 @@ class MockNotificationProvider:
 
 
 class MockSMSProvider(MockNotificationProvider):
-    def __init__(self, outcomes: Iterable[bool] | None = None, **kwargs) -> None:
+    def __init__(
+        self,
+        outcomes: Iterable[bool] | None = None,
+        *,
+        force_failure: bool = False,
+        **kwargs,
+    ) -> None:
+        if force_failure:
+            outcomes = ()
+            kwargs["default_success"] = False
         super().__init__(outcomes, provider_name="mock-sms", **kwargs)
 
 

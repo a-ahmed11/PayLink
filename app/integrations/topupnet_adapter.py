@@ -9,6 +9,7 @@ import httpx
 from app.integrations.base_adapter import (
     BillerOperationNotSupportedError,
     BillerProtocolError,
+    BillerValidationError,
 )
 from app.integrations.http import HttpBillerAdapter
 
@@ -35,15 +36,21 @@ class TopUpNetAdapter(HttpBillerAdapter):
         phone_number = request.get("phone_number")
         amount_value = request.get("amount")
         if not isinstance(payment_reference, str) or not payment_reference.strip():
-            raise ValueError("'payment_reference' must be a non-empty string")
+            raise BillerValidationError(
+                "'payment_reference' must be a non-empty string"
+            )
         if not isinstance(phone_number, str) or not phone_number.strip():
-            raise ValueError("'phone_number' must be a non-empty string")
+            raise BillerValidationError("'phone_number' must be a non-empty string")
         try:
             amount = Decimal(str(amount_value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise ValueError("'amount' must be a valid decimal amount") from exc
+            raise BillerValidationError(
+                "'amount' must be a valid decimal amount"
+            ) from exc
         if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2:
-            raise ValueError("'amount' must be positive with at most 2 decimals")
+            raise BillerValidationError(
+                "'amount' must be positive with at most 2 decimals"
+            )
         response = await self.request(
             "POST",
             "/topups",
@@ -72,7 +79,7 @@ class TopUpNetAdapter(HttpBillerAdapter):
 
     async def query_status(self, payment_ref: str) -> Mapping[str, Any]:
         if not isinstance(payment_ref, str) or not payment_ref.strip():
-            raise ValueError("payment_ref must be a non-empty string")
+            raise BillerValidationError("payment_ref must be a non-empty string")
         response = await self.request("GET", f"/topups/{payment_ref.strip()}")
         payload = self.parse_json(response)
         status = str(payload.get("status", "")).casefold()

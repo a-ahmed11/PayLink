@@ -11,7 +11,7 @@ from typing import Any
 
 import httpx
 
-from app.integrations.base_adapter import BillerProtocolError
+from app.integrations.base_adapter import BillerProtocolError, BillerValidationError
 from app.integrations.http import HttpBillerAdapter
 
 
@@ -32,7 +32,7 @@ class ElectroCoAdapter(HttpBillerAdapter):
     def _required_text(request: Mapping[str, Any], key: str) -> str:
         value = request.get(key)
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"'{key}' must be a non-empty string")
+            raise BillerValidationError(f"'{key}' must be a non-empty string")
         return value.strip()
 
     @staticmethod
@@ -40,11 +40,15 @@ class ElectroCoAdapter(HttpBillerAdapter):
         try:
             amount = Decimal(str(value))
         except (InvalidOperation, TypeError, ValueError) as exc:
-            raise ValueError("'amount' must be a valid decimal amount") from exc
+            raise BillerValidationError(
+                "'amount' must be a valid decimal amount"
+            ) from exc
         if not amount.is_finite() or amount <= 0:
-            raise ValueError("'amount' must be greater than zero")
+            raise BillerValidationError("'amount' must be greater than zero")
         if amount.as_tuple().exponent < -2:
-            raise ValueError("'amount' must have no more than 2 decimal places")
+            raise BillerValidationError(
+                "'amount' must have no more than 2 decimal places"
+            )
         return amount.quantize(Decimal("0.01"))
 
     @staticmethod

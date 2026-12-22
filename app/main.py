@@ -1,3 +1,4 @@
+
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
@@ -14,6 +15,7 @@ from app.events.bus import event_bus
 from app.fees.routes import router as fees_router
 from app.integrations.topupnet_callbacks import router as callbacks_router
 from app.notifications import bootstrap as _notification_bootstrap  # noqa: F401
+from app.notifications.retry_worker import notification_retry_loop
 from app.payments import bootstrap as _payment_bootstrap  # noqa: F401
 from app.payments.retry_worker import unknown_payment_retry_loop
 from app.payments.routes import router as payments_router
@@ -32,14 +34,17 @@ def run_database_migrations() -> None:
 async def lifespan(_app: FastAPI):
     run_database_migrations()
     await event_bus.start()
-    retry_task = asyncio.create_task(unknown_payment_retry_loop())
+    payment_retry_task = asyncio.create_task(unknown_payment_retry_loop())
+    notification_retry_task = asyncio.create_task(notification_retry_loop())
 
     try:
         yield
     finally:
-        retry_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await retry_task
+        for task in (payment_retry_task, notification_retry_task):
+            task.cancel()
+        for task in (payment_retry_task, notification_retry_task):
+            with suppress(asyncio.CancelledError):
+                await task
         await event_bus.close()
 
 

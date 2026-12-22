@@ -9,7 +9,6 @@ python -m venv .venv
 # Windows PowerShell: .venv\\Scripts\\Activate.ps1
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-python check_tables.py
 uvicorn app.main:app --reload
 ```
 
@@ -38,8 +37,8 @@ The SQLite database file `paylink.db` is created in the current working director
 - A top-up is simulated; `simulate_success: false` exercises the failure path and does not create a ledger credit. No real card gateway or agent settlement is connected.
 - Verification endpoint accepts an `approved` decision as a simplified workflow. Identity verification and authentication/authorization are not implemented.
 - Biller create/update endpoints are demonstration admin operations and currently have no role-based access control.
-- SQLite is configured for local development. `create_all` creates missing tables but does not migrate existing schemas; delete/backup the local DB before schema resets, or introduce Alembic migrations.
-- Wallet hold/release/charge ledger operations are designed to be integrated by the Payments owner; this module provides the ledger model and read path but does not independently expose payment hold endpoints.
+- SQLite is configured for local development. Alembic migrations are applied automatically during FastAPI startup; back up local data before manually resetting the database.
+- Payment Processing coordinates wallet hold/capture/release ledger operations. Reconciliation resolution delegates to the existing Payment Processing recovery handler instead of duplicating wallet logic.
 
 ## Phase 2 – Mohamed's implementation notes
 
@@ -52,9 +51,12 @@ Mohamed's Phase 2 verification, remaining team dependencies, hard-case test matr
 
 ## GitHub and TDD history
 
-The project ZIP includes its `.git` directory. It opens on branch
-`mohamed/phase2-tdd-evidence`, with the existing GitHub remote configured as `origin`
-(`https://github.com/a-ahmed11/PayLink.git`). The three TDD sequences are available in
-the local commit history; see [docs/mohamed-tdd-evidence.md](docs/mohamed-tdd-evidence.md).
-The branch has not been pushed. Review its commits before publishing with
-`git push -u origin mohamed/phase2-tdd-evidence`.
+The project ZIP includes its `.git` directory. The checked-out branch in this archive is
+`main`; the Git metadata also contains the remote-tracking ref
+`origin/mohamed/phase2-tdd-evidence`. That ref has 14 commits not reachable from the
+archived `main` snapshot: 10 code/test commits containing three Red–Green–Refactor
+sequences plus the live timeout test, followed by four documentation/handoff commits.
+The TDD commits are not merged into this `main` snapshot. Review the exact commits and
+open a team-reviewed PR before merging; do not rewrite commit authors. The archived
+remote-tracking ref is a Git snapshot and does not by itself verify the current live GitHub
+state. See [docs/mohamed-tdd-evidence.md](docs/mohamed-tdd-evidence.md).
