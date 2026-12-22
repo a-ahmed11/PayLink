@@ -1,4 +1,4 @@
-name: PayLink CI
+name: PayLink CI and Local Deployment
 
 on:
   push:
@@ -7,9 +7,8 @@ on:
   workflow_dispatch:
 
 jobs:
-  test:
+  test-and-build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -27,12 +26,14 @@ jobs:
           pip install ruff
 
       - name: Check Python syntax
-        run: python -m compileall -q .
+        run: python -m compileall -q app migrations
 
-      - name: Run Linter
-        run: ruff check .
+      - name: Run linter
+        run: ruff check app tests migrations
 
-      - name: Run Tests and Check Domain Logic Coverage
+      - name: Run tests and domain coverage
+        env:
+          EVENT_BUS_BACKEND: memory
         run: |
           pytest \
             --cov=app.accounts.service \
@@ -45,3 +46,25 @@ jobs:
             --cov=app.reconciliation.service \
             --cov-report=term-missing \
             --cov-fail-under=70
+
+      - name: Build all Docker images
+        run: docker compose build
+
+  deploy-local:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test-and-build
+    runs-on: [self-hosted, windows, x64]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Deploy stack locally
+        shell: pwsh
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+        run: ./scripts/deploy.ps1
+
+      - name: Roll back if deployment failed
+        if: failure()
+        shell: pwsh
+        run: ./scripts/rollback.ps1
